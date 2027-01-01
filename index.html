@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golf Swing Analyzer</title>
+<style>
+:root {
+  --green: #174b37;
+  --light: #edf4ef;
+  --accent: #70ad83;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f3f6f3;
+  color: #24352b;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+header {
+  background: var(--green);
+  color: white;
+  padding: 22px 18px;
+}
+header h1 { margin: 0; font-size: 22px; }
+header p { margin: 6px 0 0; font-size: 12px; opacity: .8; }
+main { max-width: 760px; margin: auto; padding: 16px; }
+.card {
+  background: white;
+  border-radius: 15px;
+  padding: 17px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 9px #0000000b;
+}
+h2 { font-size: 16px; margin: 0 0 13px; }
+button, .upload {
+  border: 0;
+  border-radius: 9px;
+  padding: 12px 15px;
+  background: var(--green);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+button.secondary { background: #e6eee8; color: var(--green); }
+button:disabled { opacity: .4; cursor: default; }
+.upload { display: block; text-align: center; }
+input[type=file] { display: none; }
+#stage {
+  position: relative;
+  width: 100%;
+  background: #17251d;
+  border-radius: 10px;
+  overflow: hidden;
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#video { display: none; width: 100%; }
+#overlay {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#placeholder { color: white; font-size: 13px; padding: 30px; text-align: center; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+select {
+  padding: 10px;
+  border: 1px solid #d4ded6;
+  border-radius: 8px;
+  background: white;
+}
+.metrics { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.metric { background: var(--light); border-radius: 10px; padding: 12px; }
+.metric span { display:block; font-size: 12px; color: #607365; }
+.metric strong { font-size: 22px; color: var(--green); }
+#status { font-size: 13px; color: #577361; line-height: 1.6; }
+#analysis { line-height: 1.8; font-size: 13px; }
+footer { text-align:center; color:#849187; font-size:11px; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏌️ Golf Swing Analyzer</h1>
+  <p>Personal Golf Swing Analysis</p>
+</header>
+<main>
+  <section class="card">
+    <h2>① スイング動画</h2>
+    <label class="upload" for="file">動画を選択する</label>
+    <input id="file" type="file" accept="video/*">
+    <div class="controls">
+      <button class="secondary" id="camera">カメラで撮影</button>
+      <select id="direction">
+        <option value="rear">後方撮影</option>
+        <option value="front">正面撮影</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>② スイング確認・骨格表示</h2>
+    <div id="stage">
+      <div id="placeholder">動画を選択すると<br>ここに表示されます</div>
+      <video id="video" playsinline controls></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="controls">
+      <button class="secondary" id="back">◀ 1コマ</button>
+      <button class="secondary" id="play">再生 / 停止</button>
+      <button class="secondary" id="next">1コマ ▶</button>
+      <select id="speed">
+        <option value="0.25">0.25倍速</option>
+        <option value="0.5">0.5倍速</option>
+        <option value="0.75">0.75倍速</option>
+        <option value="1" selected>通常速度</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>③ 身体の角度・位置</h2>
+    <div class="metrics">
+      <div class="metric"><span>肩の傾き</span><strong id="shoulder">--°</strong></div>
+      <div class="metric"><span>腰の傾き</span><strong id="hip">--°</strong></div>
+      <div class="metric"><span>頭の位置</span><strong id="head">--</strong></div>
+      <div class="metric"><span>検出状態</span><strong id="detected">待機中</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>④ 解析状況</h2>
+    <div id="status">動画を選択してください。</div>
+    <div id="analysis">骨格検出を開始すると、解析情報が表示されます。</div>
+  </section>
+</main>
+<footer>Golf Swing Analyzer · Personal Edition</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('overlay');
+const ctx = canvas.getContext('2d');
+const file = document.getElementById('file');
+const status = document.getElementById('status');
+const analysis = document.getElementById('analysis');
+let pose = null;
+let busy = false;
+let lastTime = -1;
+let previousURL = null;
+let cameraStream = null;
+
+function message(t) { status.textContent = t; }
+
+file.onchange = () => {
+  const f = file.files[0];
+  if (!f) return;
+  if (previousURL) URL.revokeObjectURL(previousURL);
+  previousURL = URL.createObjectURL(f);
+  video.src = previousURL;
+  video.style.display = 'block';
+  document.getElementById('placeholder').style.display = 'none';
+  video.load();
+  message('動画を読み込みました。再生して骨格を確認してください。');
+};
+
+video.onloadedmetadata = () => {
+  resize();
+  if (pose) message('動画の準備ができました。');
+};
+
+function resize() {
+  const w = video.videoWidth || 640;
+  const h = video.videoHeight || 360;
+  canvas.width = w;
+  canvas.height = h;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.aspectRatio = w + '/' + h;
+}
+
+document.getElementById('play').onclick = () => {
+  if (video.paused) video.play();
+  else video.pause();
+};
+document.getElementById('speed').onchange = e => {
+  video.playbackRate = Number(e.target.value);
+};
+document.getElementById('next').onclick = () => {
+  video.pause();
+  video.currentTime = Math.min(video.duration, video.currentTime + 1/30);
+};
+document.getElementById('back').onclick = () => {
+  video.pause();
+  video.currentTime = Math.max(0, video.currentTime - 1/30);
+};
+
+function angle(a,b) {
+  return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+}
+
+function draw(results) {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if (!results.poseLandmarks) {
+    document.getElementById('detected').textContent = '未検出';
+    return;
+  }
+  const p = results.poseLandmarks;
+  const pairs = [
+    [11,12],[11,13],[13,15],[12,14],[14,16],
+    [11,23],[12,24],[23,24],[23,25],[25,27],
+    [24,26],[26,28]
+  ];
+  ctx.lineWidth = Math.max(3,canvas.width/220);
+  ctx.strokeStyle = '#63ed91';
+  for (const [a,b] of pairs) {
+    if (p[a].visibility < .5 || p[b].visibility < .5) continue;
+    ctx.beginPath();
+    ctx.moveTo(p[a].x*canvas.width,p[a].y*canvas.height);
+    ctx.lineTo(p[b].x*canvas.width,p[b].y*canvas.height);
+    ctx.stroke();
+  }
+  for (const v of p) {
+    if (v.visibility < .5) continue;
+    ctx.beginPath();
+    ctx.arc(v.x*canvas.width,v.y*canvas.height,canvas.width/110,0,Math.PI*2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+  const shoulder = angle(p[11],p[12]);
+  const hip = angle(p[23],p[24]);
+  document.getElementById('shoulder').textContent = Math.round(shoulder)+'°';
+  document.getElementById('hip').textContent = Math.round(hip)+'°';
+  document.getElementById('head').textContent = Math.round(p[0].x*100)+'%';
+  document.getElementById('detected').textContent = '検出中';
+  analysis.textContent = '骨格を検出しています。肩・腰の線の傾きを表示しています。';
+}
+
+async function initPose() {
+  if (pose) return true;
+  if (typeof Pose === 'undefined') {
+    message('骨格検出ライブラリを読み込めませんでした。通信環境を確認してください。');
+    return false;
+  }
+  pose = new Pose({
+    locateFile: file => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/'+file
+  });
+  pose.setOptions({
+    modelComplexity: 1,
+    smoothLandmarks: true,
+    enableSegmentation: false,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+  pose.onResults(draw);
+  message('AI骨格検出の準備ができました。');
+  return true;
+}
+
+video.addEventListener('play', async () => {
+  if (!await initPose()) return;
+  const process = async () => {
+    if (video.paused || video.ended) {
+      busy = false;
+      return;
+    }
+    if (!busy && video.currentTime !== lastTime) {
+      busy = true;
+      lastTime = video.currentTime;
+      try {
+        await pose.send({image:video});
+      } catch(e) {
+        message('解析エラー：'+e.message);
+      }
+      busy = false;
+    }
+    requestAnimationFrame(process);
+  };
+  if (!busy) process();
+});
+
+video.addEventListener('seeked', async () => {
+  if (!video.paused || !video.videoWidth) return;
+  if (!await initPose()) return;
+  try {
+    await pose.send({image:video});
+  } catch(e) {
+    message('解析エラーが発生しました。');
+  }
+});
+
+document.getElementById('camera').onclick = async () => {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'environment'},audio:false
+    });
+    const preview = document.createElement('video');
+    preview.autoplay = true;
+    preview.playsInline = true;
+    preview.srcObject = cameraStream;
+    const recorder = new MediaRecorder(cameraStream);
+    const chunks = [];
+    recorder.ondataavailable = e => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks,{type:recorder.mimeType || 'video/webm'});
+      if (previousURL) URL.revokeObjectURL(previousURL);
+      previousURL = URL.createObjectURL(blob);
+      video.src = previousURL;
+      video.style.display = 'block';
+      document.getElementById('placeholder').style.display = 'none';
+      video.load();
+      cameraStream.getTracks().forEach(t=>t.stop());
+      message('撮影完了。動画を読み込みました。');
+    };
+    const panel = document.createElement('div');
+    panel.style.cssText='position:fixed;inset:0;background:#000e;z-index:10;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px';
+    preview.style.cssText='width:100%;max-height:70vh;object-fit:contain';
+    const controls = document.createElement('div');
+    controls.style.cssText='display:flex;gap:12px;margin-top:20px';
+    const start = document.createElement('button');
+    start.textContent='● 録画開始';
+    const stop = document.createElement('button');
+    stop.textContent='■ 撮画終了';
+    stop.disabled=true;
+    const close = document.createElement('button');
+    close.textContent='閉じる';
+    start.onclick=()=>{recorder.start();start.disabled=true;stop.disabled=false;};
+    stop.onclick=()=>{if(recorder.state==='recording')recorder.stop();panel.remove();};
+    close.onclick=()=>{if(recorder.state==='recording')recorder.stop();else cameraStream.getTracks().forEach(t=>t.stop());panel.remove();};
+    controls.append(start,stop,close);
+    panel.append(preview,controls);
+    document.body.append(panel);
+  } catch(e) {
+    message('カメラを利用できません。HTTPS接続とブラウザのカメラ許可を確認してください。');
+  }
+};
+</script>
+</body>
+</html>
