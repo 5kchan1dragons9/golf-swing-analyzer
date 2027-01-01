@@ -40,6 +40,12 @@ canvas.chart{width:100%;height:180px}
 .stat{background:#f1f6f2;padding:10px;border-radius:9px;margin-top:10px;font-size:13px;line-height:1.7}
 #autoAnalyze{background:#176bba}
 .progress{height:8px;background:#e5eee8;border-radius:10px;overflow:hidden;margin-top:12px}
+.diagnosis-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.diagnosis-card{background:#f1f6f2;border-radius:10px;padding:13px}
+.diagnosis-card h3{margin:0 0 8px;font-size:16px}
+.diagnosis-card p{margin:0;font-size:14px;line-height:1.7}
+.diagnosis-card ul{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.7}
+.diag-muted{color:#68786e;font-size:12px;line-height:1.6}
 #progressBar{height:100%;width:0%;background:#287348;transition:width .15s}
 @media(max-width:420px){
 main{padding:9px}.panel{padding:12px}.phasegrid{gap:7px}
@@ -119,6 +125,14 @@ th,td{padding:8px 4px}
 <div class="buttons" style="margin-top:10px"><button id="clearTrajectory" class="secondary">頭の軌跡をリセット</button></div>
 <p class="note">横軸は動画の経過時間、縦軸は画面内の頭の上下位置です。検出できたフレームをつないで表示します。</p>
 </section>
+<section class="panel">
+<h2>⑨ スイング診断・アドバイス</h2>
+<p class="note">4つの局面の画像に重ねた骨格データと姿勢の数値を比較し、良いところ・改善ポイント・練習のヒントを表示します。局面の自動判定がずれている場合は、先に動画を一時停止して手動で局面を修正してください。</p>
+<div class="buttons"><button id="diagnoseButton">スイングを診断する</button></div>
+<div id="diagnosisStatus" class="diag-muted" style="margin-top:10px">4つの局面を記録すると診断できます。</div>
+<div id="diagnosisResults" class="diagnosis-grid" style="margin-top:12px"></div>
+<p class="diag-muted" style="margin-top:12px">※この診断は、各局面の画像からMediaPipeが抽出した骨格位置・姿勢データを使う簡易的なルール判定です。画像を人間のコーチや画像認識AIが見ているわけではありません。撮影角度・服装・遮蔽・局面判定の誤差で結果が変わるため、フォームの良否を断定するものではありません。</p>
+</section>
 </main>
 <script>
 const video = document.getElementById('video');
@@ -193,7 +207,8 @@ function showPhase(name,lm,time,automatic=false){
  tempCtx.lineWidth=Math.max(2,temp.width/250);tempCtx.strokeStyle='#54ed91';
  if(typeof POSE_CONNECTIONS!=='undefined')for(const [a,b] of POSE_CONNECTIONS){const p=lm[a],q=lm[b];if(p.visibility<.35||q.visibility<.35)continue;tempCtx.beginPath();tempCtx.moveTo(p.x*temp.width,p.y*temp.height);tempCtx.lineTo(q.x*temp.width,q.y*temp.height);tempCtx.stroke();}
  tempCtx.fillStyle='#ffdf55';lm.forEach(p=>{if(p.visibility<.35)return;tempCtx.beginPath();tempCtx.arc(p.x*temp.width,p.y*temp.height,Math.max(3,temp.width/160),0,Math.PI*2);tempCtx.fill();});
- phases[name]={metrics,direction:directionSelect.value,image:temp.toDataURL('image/jpeg',.75),time,automatic};
+ phases[name]={metrics,direction:directionSelect.value,image:temp.toDataURL('image/jpeg',.75),time,automatic,landmarks:lm.map(p=>({x:p.x,y:p.y,z:p.z,visibility:p.visibility??0}))};
+ clearDiagnosis();
  const card=document.querySelector(`[data-card="${name}"]`);card.querySelector('img').src=phases[name].image;card.querySelector('small').textContent=`${time.toFixed(2)} 秒 ／ ${phases[name].direction}`+(automatic?' ／ 自動推定':' ／ 手動');renderResults();
 }
 async function capturePhase(name){if(!video.src&&!video.srcObject){setStatus('先に動画を読み込んでください。');return;}video.pause();await processFrame();if(!latestLandmarks){setStatus('骨格を検出できません。人物全体が映る動画で試してください。');return;}showPhase(name,latestLandmarks,video.currentTime,false);setStatus(`${name}を記録しました。`);}
@@ -202,7 +217,70 @@ function renderResults(){const names=['アドレス','トップ','インパク�
 function drawChart(names){const canvas=document.getElementById('chart'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);const recorded=names.filter(name=>phases[name]);if(!recorded.length){c.fillStyle='#789080';c.font='18px sans-serif';c.fillText('局面を記録するとグラフが表示されます',30,90);return;}const values=recorded.map(name=>phases[name].metrics.y),min=Math.max(0,Math.min(...values)-5),max=Math.min(100,Math.max(...values)+5),range=Math.max(1,max-min);c.strokeStyle='#dce8df';c.lineWidth=1;c.beginPath();c.moveTo(35,15);c.lineTo(35,h-30);c.lineTo(w-15,h-30);c.stroke();recorded.forEach((name,index)=>{const x=90+index*165,value=phases[name].metrics.y,y=20+((value-min)/range)*(h-65);c.fillStyle='#287348';c.beginPath();c.arc(x,y,7,0,Math.PI*2);c.fill();c.fillStyle='#24352b';c.font='14px sans-serif';c.fillText(name,x-28,h-8);c.fillText(value.toFixed(1)+'%',x-25,y-13);if(index>0){const previousValue=phases[recorded[index-1]].metrics.y,previousY=20+((previousValue-min)/range)*(h-65);c.strokeStyle='#287348';c.lineWidth=2;c.beginPath();c.moveTo(90+(index-1)*165,previousY);c.lineTo(x,y);c.stroke();}});}
 function drawTrajectoryChart(){const canvas=document.getElementById('trajectoryChart'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);if(trajectory.length<2){c.fillStyle='#789080';c.font='18px sans-serif';c.fillText('動画を再生すると軌跡が表示されます',30,110);return;}const minTime=trajectory[0].time,maxTime=trajectory[trajectory.length-1].time,duration=Math.max(.1,maxTime-minTime),ys=trajectory.map(p=>p.y*100),minY=Math.max(0,Math.min(...ys)-5),maxY=Math.min(100,Math.max(...ys)+5),rangeY=Math.max(1,maxY-minY),left=45,right=w-20,top=20,bottom=h-35;c.strokeStyle='#dce8df';c.beginPath();c.moveTo(left,top);c.lineTo(left,bottom);c.lineTo(right,bottom);c.stroke();c.fillStyle='#627568';c.font='12px sans-serif';c.fillText('頭の上下位置（%）',left,13);c.fillText(minTime.toFixed(1)+'秒',left,h-8);c.fillText(maxTime.toFixed(1)+'秒',right-40,h-8);c.strokeStyle='#159fc1';c.lineWidth=3;c.beginPath();trajectory.forEach((p,index)=>{const x=left+((p.time-minTime)/duration)*(right-left),y=top+((p.y*100-minY)/rangeY)*(bottom-top);if(index===0)c.moveTo(x,y);else c.lineTo(x,y);});c.stroke();}
 function updateTrajectoryInfo(){const info=document.getElementById('trajectoryInfo');if(!trajectory.length){info.textContent='動画を再生すると、頭の位置を記録します。';return;}const ys=trajectory.map(p=>p.y*100),min=Math.min(...ys),max=Math.max(...ys);info.innerHTML=`検出データ数：${trajectory.length} フレーム<br>頭の上下位置の範囲：${min.toFixed(1)}% ～ ${max.toFixed(1)}%<br>画面上での上下移動幅：約 ${(max-min).toFixed(1)} ポイント`;}
-function clearPhases(){Object.keys(phases).forEach(key=>delete phases[key]);document.querySelectorAll('[data-card]').forEach(card=>{card.querySelector('img').removeAttribute('src');card.querySelector('small').textContent='未記録';});renderResults();}
+function clearDiagnosis(){
+ const output=document.getElementById('diagnosisResults');
+ const status=document.getElementById('diagnosisStatus');
+ if(output)output.innerHTML='';
+ if(status)status.textContent='局面を変更しました。必要に応じて診断をやり直してください。';
+}
+function visiblePoint(lm,index){const p=lm&&lm[index];return p&&(p.visibility??0)>=.35?p:null;}
+function normalizedTilt(degrees){let a=((degrees+90)%180+180)%180-90;return a;}
+function diagnoseSwing(){
+ const names=['アドレス','トップ','インパクト','フィニッシュ'];
+ const missing=names.filter(name=>!phases[name]||!phases[name].landmarks);
+ const status=document.getElementById('diagnosisStatus');
+ const output=document.getElementById('diagnosisResults');
+ if(missing.length){status.textContent='診断には4つの局面すべての記録が必要です。未記録：'+missing.join('、');output.innerHTML='';return;}
+ const phase=name=>phases[name].landmarks;
+ const address=phase('アドレス'),top=phase('トップ'),impact=phase('インパクト'),finish=phase('フィニッシュ');
+ const head=lm=>visiblePoint(lm,0);
+ const headPositions=names.map(name=>({name,p:head(phase(name))}));
+ const usableHeads=headPositions.filter(v=>v.p);
+ const good=[],improve=[],practice=[];
+ if(usableHeads.length===4){
+  const base=head(address),moves=usableHeads.filter(v=>v.name!=='アドレス').map(v=>({name:v.name,dx:(v.p.x-base.x)*100,dy:(v.p.y-base.y)*100,dist:Math.hypot(v.p.x-base.x,v.p.y-base.y)*100}));
+  const maxMove=Math.max(...moves.map(v=>v.dist));
+  const largest=moves.reduce((a,b)=>a.dist>b.dist?a:b);
+  if(maxMove<4){good.push(`頭の位置はアドレスから各局面までの移動が比較的小さく、上半身の軸を保ちやすい動きに見えます（最大約${maxMove.toFixed(1)}ポイント）。`);}
+  else if(maxMove>8){improve.push(`アドレスと比べて頭の位置が「${largest.name}」で大きく変化しています（約${maxMove.toFixed(1)}ポイント）。頭を完全に固定する必要はありませんが、急な上下・左右移動がないか動画で確認しましょう。`);practice.push('ゆっくりしたハーフスイングで、頭の位置が急に動かない範囲を確認してみましょう。');}
+  else{good.push(`頭の位置の変化は最大約${maxMove.toFixed(1)}ポイントです。大きく崩れているとは言い切れませんが、切り返しからインパクトにかけての動きを動画で確認する価値があります。`);}
+ }else{
+  improve.push('頭の位置を十分に検出できなかった局面があります。人物の頭が隠れない画角で撮影し直すと、比較しやすくなります。');
+ }
+ // 肩ラインの傾きの変化は、正面撮影のときだけ参考情報として扱う。
+ if(phases['アドレス'].direction==='正面'){
+  const angles=names.map(name=>({name,a:normalizedTilt(phases[name].metrics.shoulder)}));
+  const base=angles[0];
+  const changes=angles.slice(1).map(v=>({name:v.name,d:Math.abs(normalizedTilt(v.a-base.a))}));
+  const maxShoulder=Math.max(...changes.map(v=>v.d));
+  const who=changes.reduce((a,b)=>a.d>b.d?a:b);
+  if(maxShoulder<8)good.push('肩のラインの画面上の傾きは、各局面で大きくは変わっていません。');
+  else if(maxShoulder>18)improve.push(`肩のラインの傾きがアドレスから「${who.name}」で約${maxShoulder.toFixed(0)}度変化しています。これは回転そのものではなく画面上の傾きなので、前傾や身体の傾きが大きく変わっていないか確認しましょう。`);
+  else good.push('肩のラインには局面ごとの変化があります。スイングに伴う自然な変化の可能性もあるため、画像と合わせて確認しましょう。');
+ }
+ // トップでの手元の高さを肩ラインと比較。検出品質が低ければコメントしない。
+ const wrists=[visiblePoint(top,15),visiblePoint(top,16)].filter(Boolean);
+ const shoulders=[visiblePoint(top,11),visiblePoint(top,12)].filter(Boolean);
+ if(wrists.length&&shoulders.length){
+  const wristY=wrists.reduce((a,p)=>a+p.y,0)/wrists.length;
+  const shoulderY=shoulders.reduce((a,p)=>a+p.y,0)/shoulders.length;
+  const gap=(shoulderY-wristY)*100;
+  if(gap>3)good.push(`トップ画像では手元が肩のラインより上にあります（約${gap.toFixed(1)}ポイント）。`);
+  else if(gap< -5)improve.push('トップ画像では手元が肩のラインより低い位置にあります。実際のトップを捉えた画像か確認し、必要なら手動でトップを修正してから再診断してください。');
+  else good.push('トップ画像では手元が肩の高さ付近にあります。肩・腕の位置は動画と合わせて確認しましょう。');
+ }
+ // 画像の局面判定の信頼性に関する注意を、誤判定を避けるため必ず含める。
+ const autoNames=names.filter(name=>phases[name].automatic);
+ const timingNote=autoNames.length?`現在、${autoNames.join('・')}は自動推定の画像です。トップやインパクトの時刻に違和感がある場合、フォーム評価もずれるため、手動で正しいコマに直してから再診断してください。`:'手動で記録した局面を使っています。各画像が本当にその局面か、再生映像と照らし合わせてください。';
+ if(!good.length)good.push('今回の骨格データだけでは、良い点を十分に評価できませんでした。撮影方向や局面画像を確認してください。');
+ if(!improve.length)improve.push('今回の簡易チェックでは、強く指摘できる姿勢の偏りは見つかりませんでした。これはフォームに問題がないという意味ではなく、今回のデータで確認できた範囲です。');
+ if(!practice.length)practice.push('まずは同じ撮影位置で数回撮影し、頭の位置や肩の傾きが毎回大きく変わらないか比べてみましょう。');
+ const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ output.innerHTML=`<div class="diagnosis-card"><h3>👍 良いところ</h3><ul>${good.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div><div class="diagnosis-card"><h3>🎯 改善できそうなところ</h3><ul>${improve.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div><div class="diagnosis-card"><h3>💡 次回の練習ポイント</h3><ul>${practice.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div><div class="diagnosis-card"><h3>🖼️ 画像・判定について</h3><p>${esc(timingNote)}</p></div>`;
+ status.textContent='診断が完了しました。画像とコメントを見比べて確認してください。';
+}
+document.getElementById('diagnoseButton').addEventListener('click',diagnoseSwing);
+function clearPhases(){Object.keys(phases).forEach(key=>delete phases[key]);document.querySelectorAll('[data-card]').forEach(card=>{card.querySelector('img').removeAttribute('src');card.querySelector('small').textContent='未記録';});renderResults();clearDiagnosis();}
 function getWristCenter(lm){const left=lm[15],right=lm[16];if(!left||!right)return null;const lv=left.visibility??0,rv=right.visibility??0;if(lv<.25&&rv<.25)return null;if(lv<.25)return{x:right.x,y:right.y};if(rv<.25)return{x:left.x,y:left.y};return{x:(left.x+right.x)/2,y:(left.y+right.y)/2};}
 function getFrameSpeed(a,b){const wa=getWristCenter(a.landmarks),wb=getWristCenter(b.landmarks);if(!wa||!wb)return 0;const dt=Math.max(.001,b.time-a.time);return Math.hypot(wb.x-wa.x,wb.y-wa.y)/dt;}
 
