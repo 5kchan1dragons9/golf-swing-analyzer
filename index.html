@@ -5,249 +5,150 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Golf Swing Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
 <style>
-:root {
-  --green: #174b37;
-  --light: #edf4ef;
-  --accent: #70ad83;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #f3f6f3;
-  color: #24352b;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-header {
-  background: var(--green);
-  color: white;
-  padding: 22px 18px;
-}
-header h1 { margin: 0; font-size: 22px; }
-header p { margin: 6px 0 0; font-size: 12px; opacity: .8; }
-main { max-width: 760px; margin: auto; padding: 16px; }
-.card {
-  background: white;
-  border-radius: 15px;
-  padding: 17px;
-  margin-bottom: 15px;
-  box-shadow: 0 2px 9px #0000000b;
-}
-h2 { font-size: 16px; margin: 0 0 13px; }
-button, .upload {
-  border: 0;
-  border-radius: 9px;
-  padding: 12px 15px;
-  background: var(--green);
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-}
-button.secondary { background: #e6eee8; color: var(--green); }
-button:disabled { opacity: .4; cursor: default; }
-.upload { display: block; text-align: center; }
-input[type=file] { display: none; }
-#stage {
-  position: relative;
-  width: 100%;
-  background: #17251d;
-  border-radius: 10px;
-  overflow: hidden;
-  min-height: 170px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-#video { display: none; width: 100%; }
-#overlay {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-#placeholder { color: white; font-size: 13px; padding: 30px; text-align: center; }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-select {
-  padding: 10px;
-  border: 1px solid #d4ded6;
-  border-radius: 8px;
-  background: white;
-}
-.metrics { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
-.metric { background: var(--light); border-radius: 10px; padding: 12px; }
-.metric span { display:block; font-size: 12px; color: #607365; }
-.metric strong { font-size: 22px; color: var(--green); }
-#status { font-size: 13px; color: #577361; line-height: 1.6; }
-#analysis { line-height: 1.8; font-size: 13px; }
-footer { text-align:center; color:#849187; font-size:11px; padding:20px; }
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f3;color:#24352b;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#245b3b;color:white;padding:20px;text-align:center}
+header h1{margin:0;font-size:23px}
+header p{margin:7px 0 0;font-size:13px}
+main{max-width:850px;margin:auto;padding:15px}
+.panel{background:white;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0000000c}
+h2{font-size:18px;margin:0 0 12px}
+button,.filebtn{border:0;border-radius:9px;padding:11px 14px;background:#287348;color:white;font-size:14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4}
+.secondary{background:#e5eee8;color:#245b3b}
+.danger{background:#a33d3d}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#17231b;border-radius:10px;overflow:hidden}
+#video{width:100%;height:100%;object-fit:contain}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#status{font-size:13px;color:#56705f;margin-top:10px}
+input[type=file]{display:none}
+.phasegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.phase{background:#f1f6f2;border-radius:10px;padding:10px;min-width:0}
+.phase strong{display:block;margin-bottom:7px}
+.phase img{width:100%;border-radius:6px;background:#ddd;display:block;aspect-ratio:16/9;object-fit:contain}
+.phase small{display:block;margin-top:6px;color:#627568}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 5px;border-bottom:1px solid #e5eae6;text-align:center}
+th{color:#55705e}
+canvas.chart{width:100%;height:180px}
+.note{font-size:12px;color:#68786e;line-height:1.6}
+@media(max-width:420px){main{padding:9px}.panel{padding:12px}.phasegrid{gap:7px}button,.filebtn{padding:10px;font-size:13px}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🏌️ Golf Swing Analyzer</h1>
-  <p>Personal Golf Swing Analysis</p>
+<h1>Golf Swing Analyzer</h1>
+<p>スイング動画・姿勢チェック</p>
 </header>
+
 <main>
-  <section class="card">
-    <h2>① スイング動画</h2>
-    <label class="upload" for="file">動画を選択する</label>
-    <input id="file" type="file" accept="video/*">
-    <div class="controls">
-      <button class="secondary" id="camera">カメラで撮影</button>
-      <select id="direction">
-        <option value="rear">後方撮影</option>
-        <option value="front">正面撮影</option>
-      </select>
-    </div>
-  </section>
+<section class="panel">
+<h2>① 動画を準備</h2>
+<div class="buttons">
+<label class="filebtn" for="file">動画を選択</label>
+<input id="file" type="file" accept="video/*">
+<button id="camera" class="secondary">カメラ撮影</button>
+<button id="stopRecord" class="danger" disabled>撮影終了</button>
+</div>
+<p id="status">動画を選択するか、カメラで撮影してください。</p>
+</section>
 
-  <section class="card">
-    <h2>② スイング確認・骨格表示</h2>
-    <div id="stage">
-      <div id="placeholder">動画を選択すると<br>ここに表示されます</div>
-      <video id="video" playsinline controls></video>
-      <canvas id="overlay"></canvas>
-    </div>
-    <div class="controls">
-      <button class="secondary" id="back">◀ 1コマ</button>
-      <button class="secondary" id="play">再生 / 停止</button>
-      <button class="secondary" id="next">1コマ ▶</button>
-      <select id="speed">
-        <option value="0.25">0.25倍速</option>
-        <option value="0.5">0.5倍速</option>
-        <option value="0.75">0.75倍速</option>
-        <option value="1" selected>通常速度</option>
-      </select>
-    </div>
-  </section>
+<section class="panel">
+<h2>② スイングを確認</h2>
+<div id="stage">
+<video id="video" playsinline controls></video>
+<canvas id="overlay"></canvas>
+</div>
+<div class="buttons" style="margin-top:12px">
+<button id="play">▶ 再生</button>
+<button id="pause" class="secondary">一時停止</button>
+<button id="back" class="secondary">◀ 1コマ戻る</button>
+<button id="forward" class="secondary">1コマ進む ▶</button>
+</div>
+<div class="buttons" style="margin-top:9px">
+<button id="slower" class="secondary">スロー再生</button>
+<button id="normal" class="secondary">通常速度</button>
+</div>
+</section>
 
-  <section class="card">
-    <h2>③ 身体の角度・位置</h2>
-    <div class="metrics">
-      <div class="metric"><span>肩の傾き</span><strong id="shoulder">--°</strong></div>
-      <div class="metric"><span>腰の傾き</span><strong id="hip">--°</strong></div>
-      <div class="metric"><span>頭の位置</span><strong id="head">--</strong></div>
-      <div class="metric"><span>検出状態</span><strong id="detected">待機中</strong></div>
-    </div>
-  </section>
+<section class="panel">
+<h2>③ スイング局面を記録</h2>
+<p class="note">動画を一時停止し、該当する姿勢になったところでボタンを押してください。</p>
+<div class="buttons">
+<button data-phase="アドレス">アドレスを記録</button>
+<button data-phase="トップ">トップを記録</button>
+<button data-phase="インパクト">インパクトを記録</button>
+<button data-phase="フィニッシュ">フィニッシュを記録</button>
+</div>
+<div class="phasegrid" style="margin-top:14px">
+<div class="phase" data-card="アドレス"><strong>アドレス</strong><img alt="未記録"><small>未記録</small></div>
+<div class="phase" data-card="トップ"><strong>トップ</strong><img alt="未記録"><small>未記録</small></div>
+<div class="phase" data-card="インパクト"><strong>インパクト</strong><img alt="未記録"><small>未記録</small></div>
+<div class="phase" data-card="フィニッシュ"><strong>フィニッシュ</strong><img alt="未記録"><small>未記録</small></div>
+</div>
+<div class="buttons" style="margin-top:12px">
+<button id="clear" class="danger">記録をリセット</button>
+</div>
+</section>
 
-  <section class="card">
-    <h2>④ 解析状況</h2>
-    <div id="status">動画を選択してください。</div>
-    <div id="analysis">骨格検出を開始すると、解析情報が表示されます。</div>
-  </section>
+<section class="panel">
+<h2>④ 姿勢データの比較</h2>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr><th>局面</th><th>頭の左右位置</th><th>頭の上下位置</th><th>肩の傾き</th><th>腰の傾き</th></tr>
+</thead>
+<tbody id="results">
+<tr><td colspan="5">局面を記録すると表示されます。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">位置は画面内の割合（%）、傾きは画面上で見た角度（度）です。実際の身体の回転角度やスイングの良し悪しを直接示すものではありません。</p>
+</section>
+
+<section class="panel">
+<h2>⑤ 頭の位置の比較</h2>
+<canvas id="chart" class="chart" width="700" height="180"></canvas>
+<p class="note">各局面での頭の位置を比較します。撮影方向やカメラ位置が変わると数値も変化します。</p>
+</section>
 </main>
-<footer>Golf Swing Analyzer · Personal Edition</footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
 <script>
 const video = document.getElementById('video');
-const canvas = document.getElementById('overlay');
-const ctx = canvas.getContext('2d');
-const file = document.getElementById('file');
-const status = document.getElementById('status');
-const analysis = document.getElementById('analysis');
+const overlay = document.getElementById('overlay');
+const ctx = overlay.getContext('2d');
+const statusEl = document.getElementById('status');
+
 let pose = null;
+let latestLandmarks = null;
 let busy = false;
-let lastTime = -1;
-let previousURL = null;
-let cameraStream = null;
+let animationId = null;
+let stream = null;
+let recorder = null;
+let chunks = [];
+let currentUrl = null;
+const phases = {};
 
-function message(t) { status.textContent = t; }
-
-file.onchange = () => {
-  const f = file.files[0];
-  if (!f) return;
-  if (previousURL) URL.revokeObjectURL(previousURL);
-  previousURL = URL.createObjectURL(f);
-  video.src = previousURL;
-  video.style.display = 'block';
-  document.getElementById('placeholder').style.display = 'none';
-  video.load();
-  message('動画を読み込みました。再生して骨格を確認してください。');
-};
-
-video.onloadedmetadata = () => {
-  resize();
-  if (pose) message('動画の準備ができました。');
-};
-
-function resize() {
-  const w = video.videoWidth || 640;
-  const h = video.videoHeight || 360;
-  canvas.width = w;
-  canvas.height = h;
-  canvas.style.width = '100%';
-  canvas.style.height = '100%';
-  canvas.style.aspectRatio = w + '/' + h;
+function setStatus(message) {
+  statusEl.textContent = message;
 }
 
-document.getElementById('play').onclick = () => {
-  if (video.paused) video.play();
-  else video.pause();
-};
-document.getElementById('speed').onchange = e => {
-  video.playbackRate = Number(e.target.value);
-};
-document.getElementById('next').onclick = () => {
-  video.pause();
-  video.currentTime = Math.min(video.duration, video.currentTime + 1/30);
-};
-document.getElementById('back').onclick = () => {
-  video.pause();
-  video.currentTime = Math.max(0, video.currentTime - 1/30);
-};
+function initPose() {
+  if (pose) return;
 
-function angle(a,b) {
-  return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
-}
-
-function draw(results) {
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  if (!results.poseLandmarks) {
-    document.getElementById('detected').textContent = '未検出';
+  if (!window.Pose) {
+    setStatus('骨格検出ライブラリを読み込めません。通信環境を確認してください。');
     return;
   }
-  const p = results.poseLandmarks;
-  const pairs = [
-    [11,12],[11,13],[13,15],[12,14],[14,16],
-    [11,23],[12,24],[23,24],[23,25],[25,27],
-    [24,26],[26,28]
-  ];
-  ctx.lineWidth = Math.max(3,canvas.width/220);
-  ctx.strokeStyle = '#63ed91';
-  for (const [a,b] of pairs) {
-    if (p[a].visibility < .5 || p[b].visibility < .5) continue;
-    ctx.beginPath();
-    ctx.moveTo(p[a].x*canvas.width,p[a].y*canvas.height);
-    ctx.lineTo(p[b].x*canvas.width,p[b].y*canvas.height);
-    ctx.stroke();
-  }
-  for (const v of p) {
-    if (v.visibility < .5) continue;
-    ctx.beginPath();
-    ctx.arc(v.x*canvas.width,v.y*canvas.height,canvas.width/110,0,Math.PI*2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  }
-  const shoulder = angle(p[11],p[12]);
-  const hip = angle(p[23],p[24]);
-  document.getElementById('shoulder').textContent = Math.round(shoulder)+'°';
-  document.getElementById('hip').textContent = Math.round(hip)+'°';
-  document.getElementById('head').textContent = Math.round(p[0].x*100)+'%';
-  document.getElementById('detected').textContent = '検出中';
-  analysis.textContent = '骨格を検出しています。肩・腰の線の傾きを表示しています。';
-}
 
-async function initPose() {
-  if (pose) return true;
-  if (typeof Pose === 'undefined') {
-    message('骨格検出ライブラリを読み込めませんでした。通信環境を確認してください。');
-    return false;
-  }
   pose = new Pose({
-    locateFile: file => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/'+file
+    locateFile: file =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
   });
+
   pose.setOptions({
     modelComplexity: 1,
     smoothLandmarks: true,
@@ -255,90 +156,373 @@ async function initPose() {
     minDetectionConfidence: 0.5,
     minTrackingConfidence: 0.5
   });
-  pose.onResults(draw);
-  message('AI骨格検出の準備ができました。');
-  return true;
+
+  pose.onResults(results => {
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    latestLandmarks = results.poseLandmarks || null;
+
+    if (latestLandmarks) {
+      drawPose(latestLandmarks);
+    }
+  });
 }
 
-video.addEventListener('play', async () => {
-  if (!await initPose()) return;
-  const process = async () => {
-    if (video.paused || video.ended) {
-      busy = false;
-      return;
+function drawPose(lm) {
+  if (typeof POSE_CONNECTIONS === 'undefined') return;
+
+  ctx.lineWidth = Math.max(2, overlay.width / 250);
+  ctx.strokeStyle = '#54ed91';
+
+  for (const [a, b] of POSE_CONNECTIONS) {
+    const p = lm[a];
+    const q = lm[b];
+
+    if (p.visibility < 0.35 || q.visibility < 0.35) continue;
+
+    ctx.beginPath();
+    ctx.moveTo(p.x * overlay.width, p.y * overlay.height);
+    ctx.lineTo(q.x * overlay.width, q.y * overlay.height);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#ffdf55';
+
+  lm.forEach(p => {
+    if (p.visibility < 0.35) return;
+
+    ctx.beginPath();
+    ctx.arc(
+      p.x * overlay.width,
+      p.y * overlay.height,
+      Math.max(3, overlay.width / 160),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  });
+}
+
+async function processFrame() {
+  if (!pose || video.readyState < 2 || busy) return;
+
+  busy = true;
+  try {
+    await pose.send({image: video});
+  } catch (error) {
+    console.error(error);
+  }
+  busy = false;
+}
+
+function startLoop() {
+  if (animationId !== null) return;
+
+  async function tick() {
+    animationId = null;
+
+    if (video.paused || video.ended) return;
+
+    await processFrame();
+
+    if (!video.paused && !video.ended) {
+      animationId = requestAnimationFrame(tick);
     }
-    if (!busy && video.currentTime !== lastTime) {
-      busy = true;
-      lastTime = video.currentTime;
-      try {
-        await pose.send({image:video});
-      } catch(e) {
-        message('解析エラー：'+e.message);
-      }
-      busy = false;
-    }
-    requestAnimationFrame(process);
+  }
+
+  animationId = requestAnimationFrame(tick);
+}
+
+function stopLoop() {
+  if (animationId !== null) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
+  }
+}
+
+function loadVideo(file) {
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+
+  currentUrl = URL.createObjectURL(file);
+  video.srcObject = null;
+  video.src = currentUrl;
+  video.controls = true;
+  video.load();
+
+  video.onloadedmetadata = () => {
+    document.getElementById('stage').style.aspectRatio =
+      video.videoWidth + '/' + video.videoHeight;
+
+    overlay.width = video.videoWidth;
+    overlay.height = video.videoHeight;
+
+    latestLandmarks = null;
+    initPose();
+
+    setStatus('動画を読み込みました。再生して骨格を確認してください。');
   };
-  if (!busy) process();
+}
+
+document.getElementById('file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (file) loadVideo(file);
 });
 
+video.addEventListener('play', startLoop);
+video.addEventListener('pause', stopLoop);
+video.addEventListener('ended', stopLoop);
+
 video.addEventListener('seeked', async () => {
-  if (!video.paused || !video.videoWidth) return;
-  if (!await initPose()) return;
-  try {
-    await pose.send({image:video});
-  } catch(e) {
-    message('解析エラーが発生しました。');
-  }
+  await processFrame();
 });
+
+document.getElementById('play').onclick = () => video.play();
+document.getElementById('pause').onclick = () => video.pause();
+
+document.getElementById('back').onclick = () => {
+  video.pause();
+  video.currentTime = Math.max(0, video.currentTime - 1 / 30);
+};
+
+document.getElementById('forward').onclick = () => {
+  video.pause();
+  video.currentTime = Math.min(
+    video.duration || 0,
+    video.currentTime + 1 / 30
+  );
+};
+
+document.getElementById('slower').onclick = () => {
+  video.playbackRate = 0.25;
+};
+
+document.getElementById('normal').onclick = () => {
+  video.playbackRate = 1;
+};
 
 document.getElementById('camera').onclick = async () => {
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:'environment'},audio:false
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'environment'},
+      audio: true
     });
-    const preview = document.createElement('video');
-    preview.autoplay = true;
-    preview.playsInline = true;
-    preview.srcObject = cameraStream;
-    const recorder = new MediaRecorder(cameraStream);
-    const chunks = [];
-    recorder.ondataavailable = e => {
-      if (e.data.size) chunks.push(e.data);
+
+    video.pause();
+    video.src = '';
+    video.srcObject = stream;
+    video.controls = false;
+
+    await video.play();
+
+    overlay.width = video.videoWidth || 1280;
+    overlay.height = video.videoHeight || 720;
+
+    document.getElementById('stage').style.aspectRatio =
+      overlay.width + '/' + overlay.height;
+
+    initPose();
+    startLoop();
+
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+
+    recorder.ondataavailable = event => {
+      if (event.data.size > 0) chunks.push(event.data);
     };
+
     recorder.onstop = () => {
-      const blob = new Blob(chunks,{type:recorder.mimeType || 'video/webm'});
-      if (previousURL) URL.revokeObjectURL(previousURL);
-      previousURL = URL.createObjectURL(blob);
-      video.src = previousURL;
-      video.style.display = 'block';
-      document.getElementById('placeholder').style.display = 'none';
-      video.load();
-      cameraStream.getTracks().forEach(t=>t.stop());
-      message('撮影完了。動画を読み込みました。');
+      stopLoop();
+
+      const blob = new Blob(chunks, {
+        type: recorder.mimeType || 'video/webm'
+      });
+
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+      video.srcObject = null;
+      video.controls = true;
+
+      loadVideo(blob);
+      document.getElementById('stopRecord').disabled = true;
+      setStatus('撮影した動画を読み込みました。');
     };
-    const panel = document.createElement('div');
-    panel.style.cssText='position:fixed;inset:0;background:#000e;z-index:10;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px';
-    preview.style.cssText='width:100%;max-height:70vh;object-fit:contain';
-    const controls = document.createElement('div');
-    controls.style.cssText='display:flex;gap:12px;margin-top:20px';
-    const start = document.createElement('button');
-    start.textContent='● 録画開始';
-    const stop = document.createElement('button');
-    stop.textContent='■ 撮画終了';
-    stop.disabled=true;
-    const close = document.createElement('button');
-    close.textContent='閉じる';
-    start.onclick=()=>{recorder.start();start.disabled=true;stop.disabled=false;};
-    stop.onclick=()=>{if(recorder.state==='recording')recorder.stop();panel.remove();};
-    close.onclick=()=>{if(recorder.state==='recording')recorder.stop();else cameraStream.getTracks().forEach(t=>t.stop());panel.remove();};
-    controls.append(start,stop,close);
-    panel.append(preview,controls);
-    document.body.append(panel);
-  } catch(e) {
-    message('カメラを利用できません。HTTPS接続とブラウザのカメラ許可を確認してください。');
+
+    recorder.start();
+    document.getElementById('stopRecord').disabled = false;
+    setStatus('撮影中です。撮影終了を押してください。');
+
+  } catch (error) {
+    console.error(error);
+    setStatus('カメラを使用できません。Safariのカメラ許可を確認してください。');
   }
 };
+
+document.getElementById('stopRecord').onclick = () => {
+  if (recorder && recorder.state !== 'inactive') {
+    recorder.stop();
+  }
+};
+
+function calculateAngle(a, b) {
+  return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+}
+
+function getMetrics(lm) {
+  const nose = lm[0];
+  const leftShoulder = lm[11];
+  const rightShoulder = lm[12];
+  const leftHip = lm[23];
+  const rightHip = lm[24];
+
+  return {
+    x: nose.x * 100,
+    y: nose.y * 100,
+    shoulder: calculateAngle(leftShoulder, rightShoulder),
+    hip: calculateAngle(leftHip, rightHip)
+  };
+}
+
+async function capturePhase(name) {
+  if (!video.src && !video.srcObject) {
+    setStatus('先に動画を読み込んでください。');
+    return;
+  }
+
+  video.pause();
+  await processFrame();
+
+  if (!latestLandmarks) {
+    setStatus('骨格を検出できません。人物全体が映る動画で試してください。');
+    return;
+  }
+
+  const metrics = getMetrics(latestLandmarks);
+
+  const temp = document.createElement('canvas');
+  temp.width = overlay.width;
+  temp.height = overlay.height;
+
+  const tempCtx = temp.getContext('2d');
+  tempCtx.drawImage(video, 0, 0, temp.width, temp.height);
+  tempCtx.drawImage(overlay, 0, 0);
+
+  phases[name] = {
+    metrics,
+    image: temp.toDataURL('image/jpeg', 0.75),
+    time: video.currentTime
+  };
+
+  const card = document.querySelector(`[data-card="${name}"]`);
+  card.querySelector('img').src = phases[name].image;
+  card.querySelector('small').textContent =
+    `${video.currentTime.toFixed(2)} 秒`;
+
+  renderResults();
+  setStatus(`${name}を記録しました。`);
+}
+
+document.querySelectorAll('[data-phase]').forEach(button => {
+  button.addEventListener('click', () => {
+    capturePhase(button.dataset.phase);
+  });
+});
+
+function renderResults() {
+  const names = ['アドレス', 'トップ', 'インパクト', 'フィニッシュ'];
+  const tbody = document.getElementById('results');
+
+  const rows = names
+    .filter(name => phases[name])
+    .map(name => {
+      const m = phases[name].metrics;
+
+      return `<tr>
+        <td>${name}</td>
+        <td>${m.x.toFixed(1)}%</td>
+        <td>${m.y.toFixed(1)}%</td>
+        <td>${m.shoulder.toFixed(1)}°</td>
+        <td>${m.hip.toFixed(1)}°</td>
+      </tr>`;
+    });
+
+  tbody.innerHTML = rows.length
+    ? rows.join('')
+    : '<tr><td colspan="5">局面を記録すると表示されます。</td></tr>';
+
+  drawChart(names);
+}
+
+function drawChart(names) {
+  const canvas = document.getElementById('chart');
+  const c = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  c.clearRect(0, 0, w, h);
+
+  const recorded = names.filter(name => phases[name]);
+
+  if (!recorded.length) {
+    c.fillStyle = '#789080';
+    c.font = '18px sans-serif';
+    c.fillText('局面を記録するとグラフが表示されます', 30, 90);
+    return;
+  }
+
+  const values = recorded.map(name => phases[name].metrics.y);
+  const min = Math.max(0, Math.min(...values) - 5);
+  const max = Math.min(100, Math.max(...values) + 5);
+  const range = Math.max(1, max - min);
+
+  c.strokeStyle = '#dce8df';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(35, 15);
+  c.lineTo(35, h - 30);
+  c.lineTo(w - 15, h - 30);
+  c.stroke();
+
+  recorded.forEach((name, index) => {
+    const x = 90 + index * 165;
+    const value = phases[name].metrics.y;
+    const y = 20 + ((value - min) / range) * (h - 65);
+
+    c.fillStyle = '#287348';
+    c.beginPath();
+    c.arc(x, y, 7, 0, Math.PI * 2);
+    c.fill();
+
+    c.fillStyle = '#24352b';
+    c.font = '14px sans-serif';
+    c.fillText(name, x - 28, h - 8);
+    c.fillText(value.toFixed(1) + '%', x - 25, y - 13);
+
+    if (index > 0) {
+      const previousValue = phases[recorded[index - 1]].metrics.y;
+      const previousY = 20 + ((previousValue - min) / range) * (h - 65);
+
+      c.strokeStyle = '#287348';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(90 + (index - 1) * 165, previousY);
+      c.lineTo(x, y);
+      c.stroke();
+    }
+  });
+}
+
+document.getElementById('clear').onclick = () => {
+  Object.keys(phases).forEach(key => delete phases[key]);
+
+  document.querySelectorAll('[data-card]').forEach(card => {
+    card.querySelector('img').removeAttribute('src');
+    card.querySelector('small').textContent = '未記録';
+  });
+
+  renderResults();
+  setStatus('記録をリセットしました。');
+};
+
+renderResults();
 </script>
 </body>
 </html>
