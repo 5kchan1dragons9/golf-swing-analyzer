@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -15,6 +14,7 @@ header p{margin:7px 0 0;font-size:13px}
 main{max-width:850px;margin:auto;padding:15px}
 .panel{background:white;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0000000c}
 h2{font-size:18px;margin:0 0 12px}
+h3{font-size:15px;margin:14px 0 8px}
 button,.filebtn{border:0;border-radius:9px;padding:11px 14px;background:#287348;color:white;font-size:14px;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.4}
 .secondary{background:#e5eee8;color:#245b3b}
@@ -25,6 +25,7 @@ button:disabled{opacity:.4}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #status{font-size:13px;color:#56705f;margin-top:10px}
 input[type=file]{display:none}
+select{padding:10px;border:1px solid #cbd8ce;border-radius:8px;background:white;color:#24352b;font-size:14px}
 .phasegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .phase{background:#f1f6f2;border-radius:10px;padding:10px;min-width:0}
 .phase strong{display:block;margin-bottom:7px}
@@ -32,10 +33,18 @@ input[type=file]{display:none}
 .phase small{display:block;margin-top:6px;color:#627568}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:9px 5px;border-bottom:1px solid #e5eae6;text-align:center}
-th{color:#55705e}
+th{color:#55705e;white-space:nowrap}
 canvas.chart{width:100%;height:180px}
 .note{font-size:12px;color:#68786e;line-height:1.6}
-@media(max-width:420px){main{padding:9px}.panel{padding:12px}.phasegrid{gap:7px}button,.filebtn{padding:10px;font-size:13px}}
+.setting{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.setting label{font-size:14px;font-weight:bold}
+.stat{background:#f1f6f2;padding:10px;border-radius:9px;margin-top:10px;font-size:13px;line-height:1.7}
+@media(max-width:420px){
+main{padding:9px}.panel{padding:12px}.phasegrid{gap:7px}
+button,.filebtn{padding:10px;font-size:13px}
+table{font-size:11px}
+th,td{padding:8px 4px}
+}
 </style>
 </head>
 <body>
@@ -45,8 +54,25 @@ canvas.chart{width:100%;height:180px}
 </header>
 
 <main>
+
 <section class="panel">
-<h2>① 動画を準備</h2>
+<h2>① 撮影方向を選択</h2>
+<div class="setting">
+<label for="direction">撮影方向</label>
+<select id="direction">
+<option value="正面">正面</option>
+<option value="後方">後方</option>
+</select>
+</div>
+<p class="note">
+正面：ゴルファーの正面から撮影した映像。<br>
+後方：ゴルファーの後ろ側、目標方向に沿って撮影した映像。<br>
+撮影方向は分析結果の記録用です。カメラ映像そのものを反転する機能ではありません。
+</p>
+</section>
+
+<section class="panel">
+<h2>② 動画を準備</h2>
 <div class="buttons">
 <label class="filebtn" for="file">動画を選択</label>
 <input id="file" type="file" accept="video/*">
@@ -57,7 +83,7 @@ canvas.chart{width:100%;height:180px}
 </section>
 
 <section class="panel">
-<h2>② スイングを確認</h2>
+<h2>③ スイングを確認</h2>
 <div id="stage">
 <video id="video" playsinline controls></video>
 <canvas id="overlay"></canvas>
@@ -72,10 +98,11 @@ canvas.chart{width:100%;height:180px}
 <button id="slower" class="secondary">スロー再生</button>
 <button id="normal" class="secondary">通常速度</button>
 </div>
+<p class="note">骨格の線に加えて、検出された頭の位置が水色の軌跡として表示されます。</p>
 </section>
 
 <section class="panel">
-<h2>③ スイング局面を記録</h2>
+<h2>④ スイング局面を記録</h2>
 <p class="note">動画を一時停止し、該当する姿勢になったところでボタンを押してください。</p>
 <div class="buttons">
 <button data-phase="アドレス">アドレスを記録</button>
@@ -95,25 +122,52 @@ canvas.chart{width:100%;height:180px}
 </section>
 
 <section class="panel">
-<h2>④ 姿勢データの比較</h2>
+<h2>⑤ 姿勢データの比較</h2>
 <div style="overflow-x:auto">
 <table>
 <thead>
-<tr><th>局面</th><th>頭の左右位置</th><th>頭の上下位置</th><th>肩の傾き</th><th>腰の傾き</th></tr>
+<tr>
+<th>局面</th>
+<th>撮影方向</th>
+<th>頭の左右位置</th>
+<th>頭の上下位置</th>
+<th>肩の傾き</th>
+<th>腰の傾き</th>
+</tr>
 </thead>
 <tbody id="results">
-<tr><td colspan="5">局面を記録すると表示されます。</td></tr>
+<tr><td colspan="6">局面を記録すると表示されます。</td></tr>
 </tbody>
 </table>
 </div>
-<p class="note">位置は画面内の割合（%）、傾きは画面上で見た角度（度）です。実際の身体の回転角度やスイングの良し悪しを直接示すものではありません。</p>
+<p class="note">
+位置は画面内の割合（%）、傾きは画面上で見た角度（度）です。
+実際の身体の回転角度やスイングの良し悪しを直接示すものではありません。
+</p>
 </section>
 
 <section class="panel">
-<h2>⑤ 頭の位置の比較</h2>
+<h2>⑥ 各局面の頭の位置</h2>
 <canvas id="chart" class="chart" width="700" height="180"></canvas>
-<p class="note">各局面での頭の位置を比較します。撮影方向やカメラ位置が変わると数値も変化します。</p>
+<p class="note">アドレス・トップ・インパクト・フィニッシュでの頭の上下位置を比較します。</p>
 </section>
+
+<section class="panel">
+<h2>⑦ スイング中の頭の移動軌跡</h2>
+<canvas id="trajectoryChart" class="chart" width="700" height="220"></canvas>
+<div id="trajectoryInfo" class="stat">
+動画を再生すると、頭の位置を記録します。
+</div>
+<div class="buttons" style="margin-top:10px">
+<button id="clearTrajectory" class="secondary">頭の軌跡だけリセット</button>
+</div>
+<p class="note">
+横軸は動画の経過時間、縦軸は画面内の頭の上下位置です。
+数値が小さいほど画面上部、大きいほど画面下部です。
+検出できたフレームをつないで表示します。
+</p>
+</section>
+
 </main>
 
 <script>
@@ -130,7 +184,12 @@ let stream = null;
 let recorder = null;
 let chunks = [];
 let currentUrl = null;
+
 const phases = {};
+let trajectory = [];
+let lastTrajectoryTime = -1;
+
+const directionSelect = document.getElementById('direction');
 
 function setStatus(message) {
   statusEl.textContent = message;
@@ -162,7 +221,9 @@ function initPose() {
     latestLandmarks = results.poseLandmarks || null;
 
     if (latestLandmarks) {
+      recordHeadPosition(latestLandmarks);
       drawPose(latestLandmarks);
+      drawTrajectory();
     }
   });
 }
@@ -202,6 +263,78 @@ function drawPose(lm) {
   });
 }
 
+function recordHeadPosition(lm) {
+  const nose = lm[0];
+
+  if (!nose || nose.visibility < 0.35) return;
+
+  const time = video.currentTime;
+
+  if (!Number.isFinite(time)) return;
+
+  // 同じ時刻のデータを何度も記録しない
+  if (lastTrajectoryTime >= 0 &&
+      Math.abs(time - lastTrajectoryTime) < 0.04) {
+    return;
+  }
+
+  trajectory.push({
+    time: time,
+    x: nose.x,
+    y: nose.y
+  });
+
+  lastTrajectoryTime = time;
+
+  // データが増えすぎないよう上限を設定
+  if (trajectory.length > 3000) {
+    trajectory.shift();
+  }
+
+  updateTrajectoryInfo();
+  drawTrajectoryChart();
+}
+
+function drawTrajectory() {
+  if (trajectory.length < 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = '#35d8ff';
+  ctx.lineWidth = Math.max(3, overlay.width / 350);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  ctx.beginPath();
+
+  trajectory.forEach((point, index) => {
+    const x = point.x * overlay.width;
+    const y = point.y * overlay.height;
+
+    if (index === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  });
+
+  ctx.stroke();
+
+  const last = trajectory[trajectory.length - 1];
+
+  ctx.fillStyle = '#35d8ff';
+  ctx.beginPath();
+  ctx.arc(
+    last.x * overlay.width,
+    last.y * overlay.height,
+    Math.max(5, overlay.width / 100),
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  ctx.restore();
+}
+
 async function processFrame() {
   if (!pose || video.readyState < 2 || busy) return;
 
@@ -239,6 +372,19 @@ function stopLoop() {
   }
 }
 
+function resetTrajectory() {
+  trajectory = [];
+  lastTrajectoryTime = -1;
+
+  drawTrajectoryChart();
+  updateTrajectoryInfo();
+
+  if (latestLandmarks) {
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    drawPose(latestLandmarks);
+  }
+}
+
 function loadVideo(file) {
   if (currentUrl) URL.revokeObjectURL(currentUrl);
 
@@ -247,6 +393,9 @@ function loadVideo(file) {
   video.src = currentUrl;
   video.controls = true;
   video.load();
+
+  // 新しい動画では軌跡をリセット
+  resetTrajectory();
 
   video.onloadedmetadata = () => {
     document.getElementById('stage').style.aspectRatio =
@@ -258,7 +407,7 @@ function loadVideo(file) {
     latestLandmarks = null;
     initPose();
 
-    setStatus('動画を読み込みました。再生して骨格を確認してください。');
+    setStatus('動画を読み込みました。再生して骨格と頭の軌跡を確認してください。');
   };
 }
 
@@ -319,6 +468,7 @@ document.getElementById('camera').onclick = async () => {
     document.getElementById('stage').style.aspectRatio =
       overlay.width + '/' + overlay.height;
 
+    resetTrajectory();
     initPose();
     startLoop();
 
@@ -407,6 +557,7 @@ async function capturePhase(name) {
 
   phases[name] = {
     metrics,
+    direction: directionSelect.value,
     image: temp.toDataURL('image/jpeg', 0.75),
     time: video.currentTime
   };
@@ -414,7 +565,7 @@ async function capturePhase(name) {
   const card = document.querySelector(`[data-card="${name}"]`);
   card.querySelector('img').src = phases[name].image;
   card.querySelector('small').textContent =
-    `${video.currentTime.toFixed(2)} 秒`;
+    `${video.currentTime.toFixed(2)} 秒 ／ ${phases[name].direction}`;
 
   renderResults();
   setStatus(`${name}を記録しました。`);
@@ -437,6 +588,7 @@ function renderResults() {
 
       return `<tr>
         <td>${name}</td>
+        <td>${phases[name].direction}</td>
         <td>${m.x.toFixed(1)}%</td>
         <td>${m.y.toFixed(1)}%</td>
         <td>${m.shoulder.toFixed(1)}°</td>
@@ -446,7 +598,7 @@ function renderResults() {
 
   tbody.innerHTML = rows.length
     ? rows.join('')
-    : '<tr><td colspan="5">局面を記録すると表示されます。</td></tr>';
+    : '<tr><td colspan="6">局面を記録すると表示されます。</td></tr>';
 
   drawChart(names);
 }
@@ -510,6 +662,100 @@ function drawChart(names) {
   });
 }
 
+function drawTrajectoryChart() {
+  const canvas = document.getElementById('trajectoryChart');
+  const c = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  c.clearRect(0, 0, w, h);
+
+  if (trajectory.length < 2) {
+    c.fillStyle = '#789080';
+    c.font = '18px sans-serif';
+    c.fillText('動画を再生すると軌跡が表示されます', 30, 110);
+    return;
+  }
+
+  const minTime = trajectory[0].time;
+  const maxTime = trajectory[trajectory.length - 1].time;
+  const duration = Math.max(0.1, maxTime - minTime);
+
+  const ys = trajectory.map(p => p.y * 100);
+  const minY = Math.max(0, Math.min(...ys) - 5);
+  const maxY = Math.min(100, Math.max(...ys) + 5);
+  const rangeY = Math.max(1, maxY - minY);
+
+  const left = 45;
+  const right = w - 20;
+  const top = 20;
+  const bottom = h - 35;
+
+  c.strokeStyle = '#dce8df';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(left, top);
+  c.lineTo(left, bottom);
+  c.lineTo(right, bottom);
+  c.stroke();
+
+  c.fillStyle = '#627568';
+  c.font = '12px sans-serif';
+  c.fillText('頭の上下位置（%）', left, 13);
+  c.fillText(minTime.toFixed(1) + '秒', left, h - 8);
+  c.fillText(maxTime.toFixed(1) + '秒', right - 40, h - 8);
+
+  c.strokeStyle = '#159fc1';
+  c.lineWidth = 3;
+  c.beginPath();
+
+  trajectory.forEach((p, index) => {
+    const x = left + ((p.time - minTime) / duration) * (right - left);
+    const y = top + ((p.y * 100 - minY) / rangeY) * (bottom - top);
+
+    if (index === 0) {
+      c.moveTo(x, y);
+    } else {
+      c.lineTo(x, y);
+    }
+  });
+
+  c.stroke();
+
+  const last = trajectory[trajectory.length - 1];
+  const lastX = left + ((last.time - minTime) / duration) * (right - left);
+  const lastY = top + ((last.y * 100 - minY) / rangeY) * (bottom - top);
+
+  c.fillStyle = '#159fc1';
+  c.beginPath();
+  c.arc(lastX, lastY, 5, 0, Math.PI * 2);
+  c.fill();
+}
+
+function updateTrajectoryInfo() {
+  const info = document.getElementById('trajectoryInfo');
+
+  if (trajectory.length === 0) {
+    info.textContent = '動画を再生すると、頭の位置を記録します。';
+    return;
+  }
+
+  const ys = trajectory.map(p => p.y * 100);
+  const min = Math.min(...ys);
+  const max = Math.max(...ys);
+  const movement = max - min;
+
+  info.innerHTML =
+    `検出データ数：${trajectory.length} フレーム<br>` +
+    `頭の上下位置の範囲：${min.toFixed(1)}% ～ ${max.toFixed(1)}%<br>` +
+    `画面上での上下移動幅：約 ${movement.toFixed(1)} ポイント`;
+}
+
+document.getElementById('clearTrajectory').onclick = () => {
+  resetTrajectory();
+  setStatus('頭の移動軌跡をリセットしました。');
+};
+
 document.getElementById('clear').onclick = () => {
   Object.keys(phases).forEach(key => delete phases[key]);
 
@@ -518,11 +764,14 @@ document.getElementById('clear').onclick = () => {
     card.querySelector('small').textContent = '未記録';
   });
 
+  resetTrajectory();
   renderResults();
   setStatus('記録をリセットしました。');
 };
 
 renderResults();
+drawTrajectoryChart();
+updateTrajectoryInfo();
 </script>
 </body>
 </html>
