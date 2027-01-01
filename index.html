@@ -14,7 +14,6 @@ header p{margin:7px 0 0;font-size:13px}
 main{max-width:850px;margin:auto;padding:15px}
 .panel{background:white;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0000000c}
 h2{font-size:18px;margin:0 0 12px}
-h3{font-size:15px;margin:14px 0 8px}
 button,.filebtn{border:0;border-radius:9px;padding:11px 14px;background:#287348;color:white;font-size:14px;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.4}
 .secondary{background:#e5eee8;color:#245b3b}
@@ -23,7 +22,7 @@ button:disabled{opacity:.4}
 #stage{position:relative;width:100%;aspect-ratio:16/9;background:#17231b;border-radius:10px;overflow:hidden}
 #video{width:100%;height:100%;object-fit:contain}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#status{font-size:13px;color:#56705f;margin-top:10px}
+#status{font-size:13px;color:#56705f;margin-top:10px;line-height:1.6}
 input[type=file]{display:none}
 select{padding:10px;border:1px solid #cbd8ce;border-radius:8px;background:white;color:#24352b;font-size:14px}
 .phasegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
@@ -32,13 +31,16 @@ select{padding:10px;border:1px solid #cbd8ce;border-radius:8px;background:white;
 .phase img{width:100%;border-radius:6px;background:#ddd;display:block;aspect-ratio:16/9;object-fit:contain}
 .phase small{display:block;margin-top:6px;color:#627568}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:9px 5px;border-bottom:1px solid #e5eae6;text-align:center}
-th{color:#55705e;white-space:nowrap}
+th,td{padding:9px 5px;border-bottom:1px solid #e5eae6;text-align:center;white-space:nowrap}
+th{color:#55705e}
 canvas.chart{width:100%;height:180px}
 .note{font-size:12px;color:#68786e;line-height:1.6}
 .setting{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .setting label{font-size:14px;font-weight:bold}
 .stat{background:#f1f6f2;padding:10px;border-radius:9px;margin-top:10px;font-size:13px;line-height:1.7}
+#autoAnalyze{background:#176bba}
+.progress{height:8px;background:#e5eee8;border-radius:10px;overflow:hidden;margin-top:12px}
+#progressBar{height:100%;width:0%;background:#287348;transition:width .15s}
 @media(max-width:420px){
 main{padding:9px}.panel{padding:12px}.phasegrid{gap:7px}
 button,.filebtn{padding:10px;font-size:13px}
@@ -56,7 +58,7 @@ th,td{padding:8px 4px}
 <main>
 
 <section class="panel">
-<h2>① 撮影方向を選択</h2>
+<h2>① 撮影方向</h2>
 <div class="setting">
 <label for="direction">撮影方向</label>
 <select id="direction">
@@ -65,9 +67,8 @@ th,td{padding:8px 4px}
 </select>
 </div>
 <p class="note">
-正面：ゴルファーの正面から撮影した映像。<br>
-後方：ゴルファーの後ろ側、目標方向に沿って撮影した映像。<br>
-撮影方向は分析結果の記録用です。カメラ映像そのものを反転する機能ではありません。
+正面：ゴルファーの正面から撮影。<br>
+後方：ゴルファーの後ろ側、目標方向に沿って撮影。
 </p>
 </section>
 
@@ -98,39 +99,65 @@ th,td{padding:8px 4px}
 <button id="slower" class="secondary">スロー再生</button>
 <button id="normal" class="secondary">通常速度</button>
 </div>
-<p class="note">骨格の線に加えて、検出された頭の位置が水色の軌跡として表示されます。</p>
+<p class="note">骨格の線と頭の移動軌跡を表示します。</p>
 </section>
 
 <section class="panel">
-<h2>④ スイング局面を記録</h2>
-<p class="note">動画を一時停止し、該当する姿勢になったところでボタンを押してください。</p>
+<h2>④ 自動スイング分析</h2>
+<p class="note">
+動画を選択したら「自動分析」を押してください。
+動画を一定間隔で解析し、4つの局面を自動的に推定します。
+1動画につき1回のスイングが映っている動画を想定しています。
+</p>
+<button id="autoAnalyze" class="block">自動分析を開始</button>
+<div class="progress">
+<div id="progressBar"></div>
+</div>
+<p id="analysisStatus" class="note">分析待ちです。</p>
+</section>
+
+<section class="panel">
+<h2>⑤ スイング局面</h2>
+<p class="note">
+自動分析で推定した画像を表示します。
+必要に応じて動画を一時停止し、下の手動ボタンで記録し直すこともできます。
+</p>
+<div class="phasegrid">
+<div class="phase" data-card="アドレス">
+<strong>アドレス</strong><img alt="未記録"><small>未記録</small>
+</div>
+<div class="phase" data-card="トップ">
+<strong>トップ</strong><img alt="未記録"><small>未記録</small>
+</div>
+<div class="phase" data-card="インパクト">
+<strong>インパクト</strong><img alt="未記録"><small>未記録</small>
+</div>
+<div class="phase" data-card="フィニッシュ">
+<strong>フィニッシュ</strong><img alt="未記録"><small>未記録</small>
+</div>
+</div>
+<h3>手動で記録・修正</h3>
 <div class="buttons">
 <button data-phase="アドレス">アドレスを記録</button>
 <button data-phase="トップ">トップを記録</button>
 <button data-phase="インパクト">インパクトを記録</button>
 <button data-phase="フィニッシュ">フィニッシュを記録</button>
 </div>
-<div class="phasegrid" style="margin-top:14px">
-<div class="phase" data-card="アドレス"><strong>アドレス</strong><img alt="未記録"><small>未記録</small></div>
-<div class="phase" data-card="トップ"><strong>トップ</strong><img alt="未記録"><small>未記録</small></div>
-<div class="phase" data-card="インパクト"><strong>インパクト</strong><img alt="未記録"><small>未記録</small></div>
-<div class="phase" data-card="フィニッシュ"><strong>フィニッシュ</strong><img alt="未記録"><small>未記録</small></div>
-</div>
 <div class="buttons" style="margin-top:12px">
-<button id="clear" class="danger">記録をリセット</button>
+<button id="clear" class="danger">局面記録をリセット</button>
 </div>
 </section>
 
 <section class="panel">
-<h2>⑤ 姿勢データの比較</h2>
+<h2>⑥ 姿勢データの比較</h2>
 <div style="overflow-x:auto">
 <table>
 <thead>
 <tr>
 <th>局面</th>
 <th>撮影方向</th>
-<th>頭の左右位置</th>
-<th>頭の上下位置</th>
+<th>頭の左右</th>
+<th>頭の上下</th>
 <th>肩の傾き</th>
 <th>腰の傾き</th>
 </tr>
@@ -147,23 +174,20 @@ th,td{padding:8px 4px}
 </section>
 
 <section class="panel">
-<h2>⑥ 各局面の頭の位置</h2>
+<h2>⑦ 各局面の頭の位置</h2>
 <canvas id="chart" class="chart" width="700" height="180"></canvas>
-<p class="note">アドレス・トップ・インパクト・フィニッシュでの頭の上下位置を比較します。</p>
+<p class="note">各局面での頭の上下位置を比較します。</p>
 </section>
 
 <section class="panel">
-<h2>⑦ スイング中の頭の移動軌跡</h2>
+<h2>⑧ スイング中の頭の移動軌跡</h2>
 <canvas id="trajectoryChart" class="chart" width="700" height="220"></canvas>
-<div id="trajectoryInfo" class="stat">
-動画を再生すると、頭の位置を記録します。
-</div>
+<div id="trajectoryInfo" class="stat">動画を再生すると頭の位置を記録します。</div>
 <div class="buttons" style="margin-top:10px">
-<button id="clearTrajectory" class="secondary">頭の軌跡だけリセット</button>
+<button id="clearTrajectory" class="secondary">頭の軌跡をリセット</button>
 </div>
 <p class="note">
 横軸は動画の経過時間、縦軸は画面内の頭の上下位置です。
-数値が小さいほど画面上部、大きいほど画面下部です。
 検出できたフレームをつないで表示します。
 </p>
 </section>
@@ -184,23 +208,27 @@ let stream = null;
 let recorder = null;
 let chunks = [];
 let currentUrl = null;
+let analyzing = false;
+let analysisFrames = [];
 
 const phases = {};
 let trajectory = [];
 let lastTrajectoryTime = -1;
 
 const directionSelect = document.getElementById('direction');
+const analysisStatus = document.getElementById('analysisStatus');
+const progressBar = document.getElementById('progressBar');
 
 function setStatus(message) {
   statusEl.textContent = message;
 }
 
 function initPose() {
-  if (pose) return;
+  if (pose) return true;
 
   if (!window.Pose) {
     setStatus('骨格検出ライブラリを読み込めません。通信環境を確認してください。');
-    return;
+    return false;
   }
 
   pose = new Pose({
@@ -221,11 +249,26 @@ function initPose() {
     latestLandmarks = results.poseLandmarks || null;
 
     if (latestLandmarks) {
-      recordHeadPosition(latestLandmarks);
+      if (analyzing) {
+        analysisFrames.push({
+          time: video.currentTime,
+          landmarks: latestLandmarks.map(p => ({
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            visibility: p.visibility
+          }))
+        });
+      } else if (!video.paused && !video.ended) {
+        recordHeadPosition(latestLandmarks);
+      }
+
       drawPose(latestLandmarks);
-      drawTrajectory();
+      if (!analyzing) drawTrajectory();
     }
   });
+
+  return true;
 }
 
 function drawPose(lm) {
@@ -250,7 +293,6 @@ function drawPose(lm) {
 
   lm.forEach(p => {
     if (p.visibility < 0.35) return;
-
     ctx.beginPath();
     ctx.arc(
       p.x * overlay.width,
@@ -265,18 +307,13 @@ function drawPose(lm) {
 
 function recordHeadPosition(lm) {
   const nose = lm[0];
-
   if (!nose || nose.visibility < 0.35) return;
 
   const time = video.currentTime;
-
   if (!Number.isFinite(time)) return;
 
-  // 同じ時刻のデータを何度も記録しない
   if (lastTrajectoryTime >= 0 &&
-      Math.abs(time - lastTrajectoryTime) < 0.04) {
-    return;
-  }
+      Math.abs(time - lastTrajectoryTime) < 0.04) return;
 
   trajectory.push({
     time: time,
@@ -286,10 +323,7 @@ function recordHeadPosition(lm) {
 
   lastTrajectoryTime = time;
 
-  // データが増えすぎないよう上限を設定
-  if (trajectory.length > 3000) {
-    trajectory.shift();
-  }
+  if (trajectory.length > 3000) trajectory.shift();
 
   updateTrajectoryInfo();
   drawTrajectoryChart();
@@ -303,24 +337,19 @@ function drawTrajectory() {
   ctx.lineWidth = Math.max(3, overlay.width / 350);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
   ctx.beginPath();
 
   trajectory.forEach((point, index) => {
     const x = point.x * overlay.width;
     const y = point.y * overlay.height;
 
-    if (index === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   });
 
   ctx.stroke();
 
   const last = trajectory[trajectory.length - 1];
-
   ctx.fillStyle = '#35d8ff';
   ctx.beginPath();
   ctx.arc(
@@ -331,7 +360,6 @@ function drawTrajectory() {
     Math.PI * 2
   );
   ctx.fill();
-
   ctx.restore();
 }
 
@@ -352,7 +380,6 @@ function startLoop() {
 
   async function tick() {
     animationId = null;
-
     if (video.paused || video.ended) return;
 
     await processFrame();
@@ -375,7 +402,6 @@ function stopLoop() {
 function resetTrajectory() {
   trajectory = [];
   lastTrajectoryTime = -1;
-
   drawTrajectoryChart();
   updateTrajectoryInfo();
 
@@ -394,8 +420,8 @@ function loadVideo(file) {
   video.controls = true;
   video.load();
 
-  // 新しい動画では軌跡をリセット
   resetTrajectory();
+  clearPhases();
 
   video.onloadedmetadata = () => {
     document.getElementById('stage').style.aspectRatio =
@@ -407,7 +433,9 @@ function loadVideo(file) {
     latestLandmarks = null;
     initPose();
 
-    setStatus('動画を読み込みました。再生して骨格と頭の軌跡を確認してください。');
+    setStatus('動画を読み込みました。自動分析を開始できます。');
+    analysisStatus.textContent = '分析待ちです。';
+    progressBar.style.width = '0%';
   };
 }
 
@@ -469,6 +497,7 @@ document.getElementById('camera').onclick = async () => {
       overlay.width + '/' + overlay.height;
 
     resetTrajectory();
+    clearPhases();
     initPose();
     startLoop();
 
@@ -531,6 +560,64 @@ function getMetrics(lm) {
   };
 }
 
+function showPhase(name, lm, time, automatic = false) {
+  const metrics = getMetrics(lm);
+
+  const temp = document.createElement('canvas');
+  temp.width = overlay.width;
+  temp.height = overlay.height;
+
+  const tempCtx = temp.getContext('2d');
+  tempCtx.drawImage(video, 0, 0, temp.width, temp.height);
+
+  // 対象フレームの骨格を描画
+  tempCtx.lineWidth = Math.max(2, temp.width / 250);
+  tempCtx.strokeStyle = '#54ed91';
+
+  if (typeof POSE_CONNECTIONS !== 'undefined') {
+    for (const [a, b] of POSE_CONNECTIONS) {
+      const p = lm[a];
+      const q = lm[b];
+      if (p.visibility < 0.35 || q.visibility < 0.35) continue;
+
+      tempCtx.beginPath();
+      tempCtx.moveTo(p.x * temp.width, p.y * temp.height);
+      tempCtx.lineTo(q.x * temp.width, q.y * temp.height);
+      tempCtx.stroke();
+    }
+  }
+
+  tempCtx.fillStyle = '#ffdf55';
+  lm.forEach(p => {
+    if (p.visibility < 0.35) return;
+    tempCtx.beginPath();
+    tempCtx.arc(
+      p.x * temp.width,
+      p.y * temp.height,
+      Math.max(3, temp.width / 160),
+      0,
+      Math.PI * 2
+    );
+    tempCtx.fill();
+  });
+
+  phases[name] = {
+    metrics,
+    direction: directionSelect.value,
+    image: temp.toDataURL('image/jpeg', 0.75),
+    time,
+    automatic
+  };
+
+  const card = document.querySelector(`[data-card="${name}"]`);
+  card.querySelector('img').src = phases[name].image;
+  card.querySelector('small').textContent =
+    `${time.toFixed(2)} 秒 ／ ${phases[name].direction}` +
+    (automatic ? ' ／ 自動推定' : ' ／ 手動');
+
+  renderResults();
+}
+
 async function capturePhase(name) {
   if (!video.src && !video.srcObject) {
     setStatus('先に動画を読み込んでください。');
@@ -545,29 +632,7 @@ async function capturePhase(name) {
     return;
   }
 
-  const metrics = getMetrics(latestLandmarks);
-
-  const temp = document.createElement('canvas');
-  temp.width = overlay.width;
-  temp.height = overlay.height;
-
-  const tempCtx = temp.getContext('2d');
-  tempCtx.drawImage(video, 0, 0, temp.width, temp.height);
-  tempCtx.drawImage(overlay, 0, 0);
-
-  phases[name] = {
-    metrics,
-    direction: directionSelect.value,
-    image: temp.toDataURL('image/jpeg', 0.75),
-    time: video.currentTime
-  };
-
-  const card = document.querySelector(`[data-card="${name}"]`);
-  card.querySelector('img').src = phases[name].image;
-  card.querySelector('small').textContent =
-    `${video.currentTime.toFixed(2)} 秒 ／ ${phases[name].direction}`;
-
-  renderResults();
+  showPhase(name, latestLandmarks, video.currentTime, false);
   setStatus(`${name}を記録しました。`);
 }
 
@@ -581,20 +646,18 @@ function renderResults() {
   const names = ['アドレス', 'トップ', 'インパクト', 'フィニッシュ'];
   const tbody = document.getElementById('results');
 
-  const rows = names
-    .filter(name => phases[name])
-    .map(name => {
-      const m = phases[name].metrics;
+  const rows = names.filter(name => phases[name]).map(name => {
+    const m = phases[name].metrics;
 
-      return `<tr>
-        <td>${name}</td>
-        <td>${phases[name].direction}</td>
-        <td>${m.x.toFixed(1)}%</td>
-        <td>${m.y.toFixed(1)}%</td>
-        <td>${m.shoulder.toFixed(1)}°</td>
-        <td>${m.hip.toFixed(1)}°</td>
-      </tr>`;
-    });
+    return `<tr>
+      <td>${name}</td>
+      <td>${phases[name].direction}</td>
+      <td>${m.x.toFixed(1)}%</td>
+      <td>${m.y.toFixed(1)}%</td>
+      <td>${m.shoulder.toFixed(1)}°</td>
+      <td>${m.hip.toFixed(1)}°</td>
+    </tr>`;
+  });
 
   tbody.innerHTML = rows.length
     ? rows.join('')
@@ -680,7 +743,6 @@ function drawTrajectoryChart() {
   const minTime = trajectory[0].time;
   const maxTime = trajectory[trajectory.length - 1].time;
   const duration = Math.max(0.1, maxTime - minTime);
-
   const ys = trajectory.map(p => p.y * 100);
   const minY = Math.max(0, Math.min(...ys) - 5);
   const maxY = Math.min(100, Math.max(...ys) + 5);
@@ -692,7 +754,6 @@ function drawTrajectoryChart() {
   const bottom = h - 35;
 
   c.strokeStyle = '#dce8df';
-  c.lineWidth = 1;
   c.beginPath();
   c.moveTo(left, top);
   c.lineTo(left, bottom);
@@ -712,24 +773,11 @@ function drawTrajectoryChart() {
   trajectory.forEach((p, index) => {
     const x = left + ((p.time - minTime) / duration) * (right - left);
     const y = top + ((p.y * 100 - minY) / rangeY) * (bottom - top);
-
-    if (index === 0) {
-      c.moveTo(x, y);
-    } else {
-      c.lineTo(x, y);
-    }
+    if (index === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
   });
 
   c.stroke();
-
-  const last = trajectory[trajectory.length - 1];
-  const lastX = left + ((last.time - minTime) / duration) * (right - left);
-  const lastY = top + ((last.y * 100 - minY) / rangeY) * (bottom - top);
-
-  c.fillStyle = '#159fc1';
-  c.beginPath();
-  c.arc(lastX, lastY, 5, 0, Math.PI * 2);
-  c.fill();
 }
 
 function updateTrajectoryInfo() {
@@ -743,20 +791,14 @@ function updateTrajectoryInfo() {
   const ys = trajectory.map(p => p.y * 100);
   const min = Math.min(...ys);
   const max = Math.max(...ys);
-  const movement = max - min;
 
   info.innerHTML =
     `検出データ数：${trajectory.length} フレーム<br>` +
     `頭の上下位置の範囲：${min.toFixed(1)}% ～ ${max.toFixed(1)}%<br>` +
-    `画面上での上下移動幅：約 ${movement.toFixed(1)} ポイント`;
+    `画面上での上下移動幅：約 ${(max - min).toFixed(1)} ポイント`;
 }
 
-document.getElementById('clearTrajectory').onclick = () => {
-  resetTrajectory();
-  setStatus('頭の移動軌跡をリセットしました。');
-};
-
-document.getElementById('clear').onclick = () => {
+function clearPhases() {
   Object.keys(phases).forEach(key => delete phases[key]);
 
   document.querySelectorAll('[data-card]').forEach(card => {
@@ -764,9 +806,237 @@ document.getElementById('clear').onclick = () => {
     card.querySelector('small').textContent = '未記録';
   });
 
-  resetTrajectory();
   renderResults();
-  setStatus('記録をリセットしました。');
+}
+
+function getWristCenter(lm) {
+  const left = lm[15];
+  const right = lm[16];
+
+  if (left.visibility < 0.25 && right.visibility < 0.25) {
+    return null;
+  }
+
+  if (left.visibility < 0.25) return {x:right.x,y:right.y};
+  if (right.visibility < 0.25) return {x:left.x,y:left.y};
+
+  return {
+    x: (left.x + right.x) / 2,
+    y: (left.y + right.y) / 2
+  };
+}
+
+function getFrameSpeed(a, b) {
+  const wa = getWristCenter(a.landmarks);
+  const wb = getWristCenter(b.landmarks);
+
+  if (!wa || !wb) return 0;
+
+  const dt = Math.max(0.001, b.time - a.time);
+  return Math.hypot(wb.x - wa.x, wb.y - wa.y) / dt;
+}
+
+function findSwingPhases(frames) {
+  if (frames.length < 8) {
+    throw new Error('解析できるフレームが少なすぎます。動画を確認してください。');
+  }
+
+  const valid = frames.filter(f =>
+    f.landmarks[0] &&
+    f.landmarks[0].visibility > 0.35 &&
+    getWristCenter(f.landmarks)
+  );
+
+  if (valid.length < 8) {
+    throw new Error('人物の骨格を十分に検出できませんでした。全身が映る動画でお試しください。');
+  }
+
+  // 最初の姿勢からの手首の移動量を調べる
+  const initial = getWristCenter(valid[0].landmarks);
+  let movementStart = Math.floor(valid.length * 0.15);
+
+  for (let i = 2; i < valid.length * 0.75; i++) {
+    const wrist = getWristCenter(valid[i].landmarks);
+    const displacement = Math.hypot(
+      wrist.x - initial.x,
+      wrist.y - initial.y
+    );
+
+    if (displacement > 0.035) {
+      movementStart = Math.max(0, i - 1);
+      break;
+    }
+  }
+
+  // アドレス：動き始める直前の姿勢
+  const addressIndex = Math.max(0, movementStart - 1);
+
+  // トップ：バックスイング中の手首が最も高い位置
+  const topStart = Math.max(movementStart, Math.floor(valid.length * 0.1));
+  const topEnd = Math.max(topStart + 1, Math.floor(valid.length * 0.8));
+
+  let topIndex = topStart;
+  let highestWrist = Infinity;
+
+  for (let i = topStart; i < Math.min(topEnd, valid.length); i++) {
+    const wrist = getWristCenter(valid[i].landmarks);
+
+    if (wrist && wrist.y < highestWrist) {
+      highestWrist = wrist.y;
+      topIndex = i;
+    }
+  }
+
+  // インパクト：トップ以降の手首速度が大きい位置
+  let impactIndex = Math.min(
+    valid.length - 1,
+    topIndex + Math.max(1, Math.floor((valid.length - topIndex) * 0.45))
+  );
+
+  let highestSpeed = -1;
+  const impactEnd = Math.max(topIndex + 1, Math.floor(valid.length * 0.95));
+
+  for (let i = topIndex + 1; i < Math.min(impactEnd, valid.length); i++) {
+    const speed = getFrameSpeed(valid[i - 1], valid[i]);
+
+    if (speed > highestSpeed) {
+      highestSpeed = speed;
+      impactIndex = i;
+    }
+  }
+
+  // フィニッシュ：動画終盤の最後の検出姿勢
+  const finishIndex = valid.length - 1;
+
+  return {
+    アドレス: valid[addressIndex],
+    トップ: valid[topIndex],
+    インパクト: valid[impactIndex],
+    フィニッシュ: valid[finishIndex]
+  };
+}
+
+async function seekTo(time) {
+  if (Math.abs(video.currentTime - time) < 0.001) return;
+
+  await new Promise(resolve => {
+    const handler = () => {
+      video.removeEventListener('seeked', handler);
+      resolve();
+    };
+
+    video.addEventListener('seeked', handler);
+    video.currentTime = time;
+  });
+}
+
+async function runAutoAnalysis() {
+  if (!video.src || !video.duration || !Number.isFinite(video.duration)) {
+    analysisStatus.textContent = '先に動画を読み込んでください。';
+    return;
+  }
+
+  if (!initPose()) return;
+
+  if (video.duration < 0.5) {
+    analysisStatus.textContent = '動画が短すぎます。';
+    return;
+  }
+
+  const button = document.getElementById('autoAnalyze');
+  button.disabled = true;
+  analyzing = true;
+  analysisFrames = [];
+  video.pause();
+  stopLoop();
+
+  const originalTime = video.currentTime;
+  const originalRate = video.playbackRate;
+
+  progressBar.style.width = '0%';
+  analysisStatus.textContent = '動画を解析しています。しばらくお待ちください。';
+
+  try {
+    const duration = video.duration;
+
+    // 最大約120フレームを解析
+    const interval = Math.max(0.06, duration / 120);
+    const total = Math.floor(duration / interval) + 1;
+
+    for (let i = 0; i < total; i++) {
+      const time = Math.min(i * interval, duration);
+
+      await seekTo(time);
+
+      // seek完了後に骨格を解析
+      await processFrame();
+
+      const percent = Math.round((i + 1) / total * 100);
+      progressBar.style.width = percent + '%';
+      analysisStatus.textContent =
+        `動画を解析しています… ${percent}%（${i + 1}/${total}）`;
+    }
+
+    if (analysisFrames.length < 8) {
+      throw new Error('骨格データを十分に取得できませんでした。');
+    }
+
+    const detected = findSwingPhases(analysisFrames);
+
+    // 自動推定した4局面を画面に反映
+    clearPhases();
+
+    const names = ['アドレス', 'トップ', 'インパクト', 'フィニッシュ'];
+
+    for (const name of names) {
+      const frame = detected[name];
+
+      await seekTo(frame.time);
+      await processFrame();
+
+      showPhase(
+        name,
+        frame.landmarks,
+        frame.time,
+        true
+      );
+    }
+
+    analysisStatus.textContent =
+      '自動分析が完了しました。4つの局面を推定しました。';
+
+    setStatus('自動分析が完了しました。必要に応じて手動で修正できます。');
+
+  } catch (error) {
+    console.error(error);
+    analysisStatus.textContent = '分析できませんでした：' + error.message;
+    setStatus('動画の撮影状態や骨格検出を確認してください。');
+
+  } finally {
+    analyzing = false;
+    video.playbackRate = originalRate;
+
+    try {
+      await seekTo(originalTime);
+      await processFrame();
+    } catch (error) {
+      console.error(error);
+    }
+
+    button.disabled = false;
+  }
+}
+
+document.getElementById('autoAnalyze').onclick = runAutoAnalysis;
+
+document.getElementById('clearTrajectory').onclick = () => {
+  resetTrajectory();
+  setStatus('頭の移動軌跡をリセットしました。');
+};
+
+document.getElementById('clear').onclick = () => {
+  clearPhases();
+  setStatus('局面記録をリセットしました。');
 };
 
 renderResults();
