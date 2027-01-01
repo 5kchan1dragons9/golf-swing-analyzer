@@ -207,99 +207,81 @@ function getWristCenter(lm){const left=lm[15],right=lm[16];if(!left||!right)retu
 function getFrameSpeed(a,b){const wa=getWristCenter(a.landmarks),wb=getWristCenter(b.landmarks);if(!wa||!wb)return 0;const dt=Math.max(.001,b.time-a.time);return Math.hypot(wb.x-wa.x,wb.y-wa.y)/dt;}
 
 /*
- * 自動判定の改善部分
- * 正面・目標方向が画面右の場合、バックスイングでは手元が概ね画面左へ動き、
- * ダウンスイングではアドレス時の位置へ戻る、という時系列を利用する。
- * 後方撮影では左右方向を決め打ちせず、軌跡の折り返しと速度を使う。
+ * 自動判定：手元の移動方向と切り返しを使ってトップを推定し、
+ * トップ直後をインパクト候補から除外してダウンスイング中の速度ピークを探す。
  */
 function findSwingPhases(frames){
  if(frames.length<8)throw new Error('解析できるフレームが少なすぎます。動画を確認してください。');
- const valid=frames.map((f,index)=>({ ...f,index,wrist:getWristCenter(f.landmarks)}))
+ const valid=frames.map((f,index)=>({...f,index,wrist:getWristCenter(f.landmarks)}))
   .filter(o=>o.wrist&&o.landmarks[0]&&(o.landmarks[0].visibility??0)>.35&&
    [11,12,23,24].every(i=>o.landmarks[i]&&(o.landmarks[i].visibility??0)>.25));
  if(valid.length<8)throw new Error('人物の骨格を十分に検出できませんでした。全身が映る動画でお試しください。');
-
  const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
- const smooth=valid.map((o,i)=>{
-  const part=valid.slice(Math.max(0,i-2),Math.min(valid.length,i+3));
-  return {x:median(part.map(p=>p.wrist.x)),y:median(part.map(p=>p.wrist.y))};
- });
- const n=valid.length,firstCount=Math.max(3,Math.min(Math.floor(n*.16),10));
+ const n=valid.length;
+ const smooth=valid.map((o,i)=>{const part=valid.slice(Math.max(0,i-2),Math.min(n,i+3));return{x:median(part.map(p=>p.wrist.x)),y:median(part.map(p=>p.wrist.y))};});
+ const firstCount=Math.max(3,Math.min(Math.floor(n*.16),10));
  const base={x:median(smooth.slice(0,firstCount).map(p=>p.x)),y:median(smooth.slice(0,firstCount).map(p=>p.y))};
  const totalTime=Math.max(.1,valid[n-1].time-valid[0].time);
- const direction=directionSelect.value;
- const frontRight=direction==='正面'; // 正面・目標方向は画面右
-
- // アドレスは冒頭の静止区間から、動き始める直前のフレームを選ぶ。
  const displacement=smooth.map(p=>Math.hypot(p.x-base.x,p.y-base.y));
  const motionThreshold=Math.max(.018,median(displacement.slice(0,firstCount))*2.8);
  let movementStart=-1;
  for(let i=firstCount;i<n-2;i++){
-  const window=displacement.slice(i,Math.min(n,i+3));
-  if(window.filter(v=>v>motionThreshold).length>=2){movementStart=i;break;}
+  if(displacement.slice(i,Math.min(n,i+3)).filter(v=>v>motionThreshold).length>=2){movementStart=i;break;}
  }
  if(movementStart<0)movementStart=Math.max(firstCount,Math.floor(n*.25));
  const addressIndex=Math.max(0,movementStart-1);
- const address=valid[addressIndex];
  const addressW=smooth[addressIndex];
 
- // 正面・目標右なら、手元が左へ離れていく区間をバックスイング候補とする。
- // 後方は画面左右の固定方向に依存せず、アドレスからの移動量で候補を絞る。
- const backswingEndLimit=Math.min(n-1,Math.max(movementStart+2,Math.floor(n*.72)));
- let topIndex=movementStart,topScore=-Infinity;
- for(let i=movementStart;i<=backswingEndLimit;i++){
-  const dx=frontRight?(addressW.x-smooth[i].x):(Math.abs(smooth[i].x-addressW.x));
-  const dy=addressW.y-smooth[i].y;
-  const travel=Math.hypot(smooth[i].x-addressW.x,smooth[i].y-addressW.y);
-  const score=frontRight?(dx*.75+Math.max(0,dy)*.25+travel*.12):(travel*.8+Math.max(0,dy)*.2);
-  if(score>topScore){topScore=score;topIndex=i;}
+ // 動き始めの短い区間からバックスイング方向を推定する。
+ // その方向への移動量が最大になり、切り返す地点をトップ候補にする。
+ const directionEnd=Math.min(n-1,movementStart+Math.max(2,Math.round(n*.07)));
+ let vx=smooth[directionEnd].x-smooth[movementStart].x;
+ let vy=smooth[directionEnd].y-smooth[movementStart].y;
+ let vlen=Math.hypot(vx,vy);
+ if(vlen<.008){vx=-1;vy=0;vlen=1;}
+ vx/=vlen;vy/=vlen;
+ const projection=smooth.map(p=>(p.x-addressW.x)*vx+(p.y-addressW.y)*vy);
+ const topSearchEnd=Math.min(n-1,Math.max(directionEnd+2,Math.floor(n*.80)));
+ let topIndex=movementStart,topProjection=-Infinity;
+ for(let i=movementStart;i<=topSearchEnd;i++){
+  if(projection[i]>topProjection){topProjection=projection[i];topIndex=i;}
  }
- // トップは単発ノイズを避けるため、最大移動点の近傍で実際のフレームを選ぶ。
- const topSearch=valid.slice(Math.max(movementStart,topIndex-2),Math.min(backswingEndLimit+1,topIndex+3));
- const topObj=topSearch.reduce((best,o)=>{
-  const i=valid.indexOf(o),s=frontRight?(addressW.x-smooth[i].x)*.75+(addressW.y-smooth[i].y)*.25:Math.hypot(smooth[i].x-addressW.x,smooth[i].y-addressW.y);
-  const bi=valid.indexOf(best),bs=frontRight?(addressW.x-smooth[bi].x)*.75+(addressW.y-smooth[bi].y)*.25:Math.hypot(smooth[bi].x-addressW.x,smooth[bi].y-addressW.y);
-  return s>bs?o:best;
- },valid[topIndex]);
- topIndex=valid.indexOf(topObj);
+ // 投影方向が不安定な映像では、アドレスからの移動距離最大点を補助的に使う。
+ const radialTop=displacement.slice(movementStart,topSearchEnd+1).indexOf(Math.max(...displacement.slice(movementStart,topSearchEnd+1)))+movementStart;
+ if(topProjection<.025||topIndex<=movementStart+1)topIndex=radialTop;
 
- // インパクトはトップ後の「アドレス位置への戻り」を優先。
- // 速さのピークだけを採用するとフォロー中の速い動きを拾うため、戻り位置と時系列を併用。
- const impactStart=Math.min(n-1,topIndex+1);
- const impactEnd=Math.min(n-1,Math.max(impactStart+1,Math.floor(topIndex+(n-topIndex)*.62)));
- let impactIndex=impactStart,bestImpact=Infinity;
- const impactCandidates=[];
+ // インパクトはトップ直後を候補から外す。
+ // 3秒前後の動画では少なくとも約0.24秒、または全体の8%は切り返し時間として確保。
+ const minGap=Math.max(.24,totalTime*.08);
+ let impactStart=topIndex+1;
+ while(impactStart<n-1&&valid[impactStart].time-valid[topIndex].time<minGap)impactStart++;
+ if(impactStart>=n-2)impactStart=Math.min(n-2,topIndex+2);
+ // フォロー側の速度ピークを拾いにくいよう、候補範囲は後半の手前までに限定。
+ const impactEnd=Math.min(n-1,Math.max(impactStart+1,Math.floor(topIndex+(n-topIndex)*.72)));
+ let impactIndex=impactStart,bestSpeed=-Infinity;
  for(let i=impactStart;i<=impactEnd;i++){
-  const p=smooth[i],dx=p.x-addressW.x,dy=p.y-addressW.y;
-  const dist=Math.hypot(dx,dy);
-  const speed=i>0?getFrameSpeed(valid[i-1],valid[i]):0;
-  impactCandidates.push({i,dist,speed,dx,dy});
+  const from=Math.max(1,i-1),to=Math.min(n-1,i+1);
+  let speedSum=0,count=0;
+  for(let j=from;j<=to;j++){speedSum+=getFrameSpeed(valid[j-1],valid[j]);count++;}
+  const avgSpeed=count?speedSum/count:0;
+  if(avgSpeed>bestSpeed){bestSpeed=avgSpeed;impactIndex=i;}
  }
- const minDist=Math.min(...impactCandidates.map(c=>c.dist));
- // 最接近点付近の複数フレームから、動作中でかつ戻り方向の候補を選ぶ。
- const tolerance=Math.max(.025,minDist+.035);
- const near=impactCandidates.filter(c=>c.dist<=tolerance);
- if(near.length){
-  const moving=near.filter(c=>c.speed>0.04);
-  const pool=moving.length?moving:near;
-  pool.sort((a,b)=>a.dist-b.dist || b.speed-a.speed);
-  impactIndex=pool[0].i;
- }else{
-  impactIndex=impactCandidates.reduce((best,c)=>c.dist<best.dist?c:best,impactCandidates[0]).i;
+ // 速度がほぼ検出できない場合は、トップ後にアドレス位置へ戻る途中の点を採用。
+ if(bestSpeed<.025){
+  let closest=Infinity;
+  for(let i=impactStart;i<=impactEnd;i++){
+   const d=Math.hypot(smooth[i].x-addressW.x,smooth[i].y-addressW.y);
+   if(d<closest){closest=d;impactIndex=i;}
+  }
  }
- // 最終的にインパクト候補がトップ直後すぎる場合は、少し先の候補を使う。
- if(impactIndex<=topIndex&&topIndex+1<n)impactIndex=topIndex+1;
 
- // フィニッシュ：インパクト後の終盤で、一定時間手元の移動が小さい区間を探す。
- // 「頭の左側に手が来た」など単一位置条件では判定しない。
- const finishStart=Math.min(n-1,impactIndex+2);
- const finishEnd=n-1;
+ // フィニッシュ判定は従来どおり、インパクト後の終盤で手元が安定する区間を探す。
+ const finishStart=Math.min(n-1,impactIndex+2),finishEnd=n-1;
  if(finishEnd-finishStart<2)throw new Error('フィニッシュまで動画に映っていない可能性があります。');
  const windowSize=Math.max(3,Math.min(7,Math.floor(n*.07)));
  let bestStableStart=Math.max(finishStart,finishEnd-windowSize),bestStableScore=Infinity;
  for(let i=finishStart;i<=Math.max(finishStart,finishEnd-windowSize+1);i++){
-  const end=Math.min(finishEnd,i+windowSize-1);
-  let speedSum=0,count=0;
+  const end=Math.min(finishEnd,i+windowSize-1);let speedSum=0,count=0;
   for(let j=i+1;j<=end;j++){speedSum+=getFrameSpeed(valid[j-1],valid[j]);count++;}
   const avg=count?speedSum/count:0;
   const latePenalty=(finishEnd-end)/Math.max(1,n)*.15;
@@ -307,10 +289,7 @@ function findSwingPhases(frames){
   if(score<bestStableScore){bestStableScore=score;bestStableStart=i;}
  }
  let finishIndex=Math.min(finishEnd,bestStableStart+windowSize-1);
- // 静止区間が見つからない場合でも、インパクト後の十分に遅いフレームを採用。
  if(finishIndex<=impactIndex)finishIndex=finishEnd;
-
- // 4局面が必ず時系列順になるように調整。
  let a=addressIndex,t=topIndex,im=impactIndex,fi=finishIndex;
  if(t<=a)t=Math.min(n-3,a+1);
  if(im<=t)im=Math.min(n-2,t+1);
